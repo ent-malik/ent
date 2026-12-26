@@ -1,0 +1,279 @@
+'use strict';
+{
+// Ссылки на видео по темам, приходят с сервера
+const VIDEO={};
+// [номер, предмет, тема, вопрос, [верный ответ, остальные...], объяснение, номер текста]
+const D=[];
+const T=[];
+const S={H:'История Казахстана',I:'Информатика',M:'Математика',L:'Мат. грамотность',R:'Чтение'};
+const by=Object.fromEntries(D.map(d=>[d[0],d])),app=document.getElementById('app'),KEY='entmalik1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const day=()=>{const d=new Date;return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+let st={q:{},ses:null,tab:'H'};
+let save=()=>{};
+const low=s=>s[0].toLowerCase()+s.slice(1);
+const STEP=[1,3,7,14,30];
+
+// Формула с трех сторон: числа каждый раз новые
+const F=[
+{n:'Сумма: a + b = P',mk:()=>{const a=rnd(6,60),b=rnd(5,50);return[[`a + b = P. Известно a = ${a}, b = ${b}. Найди P.`,a+b,`P = a + b = ${a} + ${b} = ${a+b}.`,[Math.abs(a-b)]],[`a + b = P. Известно P = ${a+b}, a = ${a}. Найди b.`,b,`Из суммы вычитаем известное: b = P − a = ${a+b} − ${a} = ${b}.`,[2*a+b]],[`a + b = P. Известно P = ${a+b}, b = ${b}. Найди a.`,a,`a = P − b = ${a+b} − ${b} = ${a}.`,[a+2*b]]]}},
+{n:'Движение: S = v · t',mk:()=>{const v=rnd(4,11)*10,t=rnd(2,7),s=v*t;return[[`Скорость ${v} км/ч, время ${t} ч. Найди путь S в км.`,s,`S = v · t = ${v} · ${t} = ${s} км.`,[v+t]],[`Путь ${s} км, время ${t} ч. Найди скорость v в км/ч.`,v,`Путь делим на время: v = S : t = ${s} : ${t} = ${v} км/ч.`,[s*t,s-t]],[`Путь ${s} км, скорость ${v} км/ч. Найди время t в часах.`,t,`Путь делим на скорость: t = S : v = ${s} : ${v} = ${t} ч.`,[s-v]]]}},
+{n:'Площадь прямоугольника: S = a · b',mk:()=>{const a=rnd(4,15),b=rnd(3,12),s=a*b;return[[`Длина ${a} м, ширина ${b} м. Найди площадь S в м².`,s,`S = a · b = ${a} · ${b} = ${s} м².`,[2*(a+b),a+b]],[`Площадь ${s} м², ширина ${b} м. Найди длину a в м.`,a,`Площадь делим на ширину: a = S : b = ${s} : ${b} = ${a} м.`,[s-b]],[`Площадь ${s} м², длина ${a} м. Найди ширину b в м.`,b,`b = S : a = ${s} : ${a} = ${b} м.`,[s-a]]]}},
+{n:'Периметр: P = 2(a + b)',mk:()=>{const a=rnd(5,18),b=rnd(3,14),p=2*(a+b);return[[`Стороны прямоугольника ${a} и ${b} м. Найди периметр P в м.`,p,`P = 2(a + b) = 2 · ${a+b} = ${p} м.`,[a+b,a*b]],[`Периметр ${p} м, одна сторона ${a} м. Найди другую сторону в м.`,b,`Половина периметра ${p/2}. Вычитаем известную сторону: ${p/2} − ${a} = ${b} м.`,[p-a]],[`Периметр ${p} м, ширина ${b} м. Найди длину в м.`,a,`P : 2 = ${p/2}. Длина ${p/2} − ${b} = ${a} м.`,[p-b,p-2*b]]]}},
+{n:'Проценты: часть = целое · p : 100',mk:()=>{const p=rnd(1,9)*10,w=rnd(2,20)*50,c=w*p/100;return[[`Найди ${p}% от числа ${w}.`,c,`${w} · ${p} : 100 = ${c}.`,[w-c]],[`${p}% числа равны ${c}. Найди само число.`,w,`Часть делим на проценты и умножаем на 100: ${c} : ${p} · 100 = ${w}.`,[w-c,w+c]],[`Сколько процентов составляет ${c} от ${w}?`,p,`Часть делим на целое и умножаем на 100: ${c} : ${w} · 100 = ${p}%.`,[100-p]]]}},
+{n:'Теорема Пифагора: c² = a² + b²',mk:()=>{const k=rnd(1,4),[a,b,c]=[[3,4,5],[5,12,13],[8,15,17],[7,24,25]][rnd(0,3)].map(x=>x*k);return[[`Катеты ${a} и ${b}. Найди гипотенузу.`,c,`c² = ${a*a} + ${b*b} = ${c*c}, значит c = ${c}.`,[a+b]],[`Гипотенуза ${c}, катет ${a}. Найди второй катет.`,b,`b² = c² − a² = ${c*c} − ${a*a} = ${b*b}, значит b = ${b}.`,[c-a]],[`Гипотенуза ${c}, катет ${b}. Найди второй катет.`,a,`a² = c² − b² = ${c*c} − ${b*b} = ${a*a}, значит a = ${a}.`,[c-b]]]}},
+{n:'Прогрессия: aₙ = a₁ + (n − 1)d',mk:()=>{const a=rnd(2,15),d=rnd(2,9),n=rnd(5,12),z=a+(n-1)*d;return[[`a₁ = ${a}, d = ${d}. Найди член номер ${n}.`,z,`Шагов на один меньше номера: ${a} + ${n-1} · ${d} = ${z}.`,[a+n*d]],[`Член номер ${n} равен ${z}, d = ${d}. Найди a₁.`,a,`a₁ = ${z} − ${n-1} · ${d} = ${a}.`,[Math.abs(z-n*d)]],[`a₁ = ${a}, член номер ${n} равен ${z}. Найди d.`,d,`Разность делим на число шагов: (${z} − ${a}) : ${n-1} = ${d}.`,[z-a]]]}},
+{n:'Логарифм: logₐb = c, то есть aᶜ = b',mk:()=>{const a=rnd(2,5),c=rnd(2,a==2?6:a==3?4:3),b=a**c;return[[`Логарифм числа ${b} по основанию ${a}. Чему он равен?`,c,`${a} в степени ${c} равно ${b}, значит логарифм равен ${c}.`,[b/a]],[`Логарифм числа b по основанию ${a} равен ${c}. Найди b.`,b,`b = ${a} в степени ${c} = ${b}.`,[a*c,a+c]],[`Логарифм числа ${b} по основанию a равен ${c}. Найди a.`,a,`Ищем число, которое в степени ${c} дает ${b}. Это ${a}.`,[b/a]]]}},
+{n:'Объем текста: I = K · i',mk:()=>{const k=rnd(3,20)*10,i=[4,5,6,8,16][rnd(0,4)],s=k*i;return[[`В тексте ${k} символов, каждый занимает ${i} бит. Найди объем I в битах.`,s,`I = K · i = ${k} · ${i} = ${s} бит.`,[k+i,s*8]],[`Объем текста ${s} бит, символ занимает ${i} бит. Сколько символов K?`,k,`K = I : i = ${s} : ${i} = ${k}.`,[s-i]],[`Объем текста ${s} бит, в нем ${k} символов. Сколько бит на символ?`,i,`i = I : K = ${s} : ${k} = ${i} бит.`,[s-k]]]}}];
+const gen=(f,k)=>{const[q,a,e,w]=F[f].mk()[k],o=[a];for(const x of[...w,...mix([a+1,a-1,a+2,a+10,a-2,a+5,a+3])])if(x>0&&Number.isInteger(x)&&!o.includes(x)&&o.length<4)o.push(x);return{g:[f,k],q,o,e,tag:F[f].n}};
+const card=id=>{const d=by[id];return{id,q:d[3],o:d[4],e:d[5],tx:d[6],tag:S[d[1]]+', '+d[2],v:d[1]+'/'+d[2]}};
+
+// Новые варианты чтения закрыты до экзамена, потом доступны для тренировки
+const open=d=>!d[7]||!!st.q[d[0]];
+const topics=s=>[...new Set(D.filter(d=>d[1]==s&&open(d)).map(d=>d[2]))];
+const level=(s,t)=>{const a=D.filter(d=>d[1]==s&&d[2]==t),k=a.filter(d=>st.q[d[0]]);if(!k.length)return['','не начата'];const v=a.reduce((n,d)=>n+Math.min((st.q[d[0]]||{s:0}).s,2)/2,0)/a.length;return v>=.85?['g','усвоена']:v>=.4?['y','почти']:['r','учить']};
+const PLAN=[['H','M'],['I','L'],['H','I'],['M','R']];
+const today=()=>PLAN[day()%PLAN.length];
+const pick=(list,n)=>{list=list.filter(open);const t=day(),due=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due<=t)),nw=list.filter(d=>!st.q[d[0]]),rest=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due>t));const z=[...due,...nw,...rest].slice(0,n).map(d=>d[0]);return z[0]&&z[0][0]=='R'?z.sort():z};
+const dayList=()=>{const t=day(),p=today(),err=mix(D.filter(d=>st.q[d[0]]&&st.q[d[0]].s==0&&st.q[d[0]].due<=t&&!p.includes(d[1]))).slice(0,5).map(d=>d[0]);return[...err,...p.flatMap(s=>pick(D.filter(d=>d[1]==s),10))]};
+const start=(items,name)=>{st.ses={name,queue:items,total:items.length,done:0,errs:[],ph:'ask'};deal();save();draw()};
+const deal=()=>{const s=st.ses,c=s.queue[0];s.ph='ask';s.pick=null;if(c)s.ord=mix(c.o.map((_,i)=>i))};
+const mark=(id,ok)=>{const t=day(),r=st.q[id]||{s:0,due:t};if(ok){if(r.due<=t){r.due=t+STEP[Math.min(r.s,4)];r.s++}}else{r.s=0;r.due=t+1}r.l=t;st.first??=t;st.q[id]=r};
+
+const HOT=['Стоп! Запомни правильный ответ','Заучи правильный ответ','Прочитай вслух и запомни','Еще раз: заучи, он вернется'];
+let lock=0,tick;
+const answer=i=>{const s=st.ses,c=s.queue[0];if(s.ph!='ask'&&s.ph!='retry')return;s.pick=i;if(s.ph=='ask')count(i==0);
+ if(i==0){if(s.ph=='ask'){if(!c.need&&c.id)mark(c.id,true);s.ph='good'}else s.ph='fixed'}
+ else{if(s.ph=='ask'){if(c.id)mark(c.id,false);if(!c.need)s.errs.push(c.q+' '+c.o[0])}c.miss=(c.miss||0)+1;s.ph='learn';lock=Date.now()+4000}
+ save();draw()};
+const next=()=>{const s=st.ses,c=s.queue[0];
+ if(s.ph=='learn'){if(Date.now()<lock)return;s.ph='retry';s.pick=null;const last=s.ord.indexOf(0);do s.ord=mix(s.ord);while(s.ord.indexOf(0)==last)}
+ else{s.queue.shift();
+  if(s.ph=='fixed'){c.need=2;put(c,3)}else if(c.need>1){c.need--;put(c,6)}else s.done++;
+  deal()}
+ save();draw()};
+const put=(c,n)=>{const x=c.g?Object.assign(gen(...c.g),{need:c.need,miss:c.miss}):c;st.ses.queue.splice(Math.min(n,st.ses.queue.length),0,x)};
+
+const hills=`<svg viewBox="0 0 1200 270" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="930" cy="78" r="44" fill="var(--sun)"/><path d="M0 150Q180 70 380 130T760 110T1200 120V270H0Z" fill="var(--h1)"/><path d="M0 200Q240 120 520 180T1200 150V270H0Z" fill="var(--h2)"/><path d="M0 240Q300 180 640 225T1200 205V270H0Z" fill="var(--h3)"/></svg>`;
+const home=()=>{const p=today(),s=st.ses&&st.ses.queue.length;
+app.innerHTML=`${userbar()}<section class="hero">${hills}<div class="w"><h1>Сегодня: ${p.map(x=>low(S[x])).join(' и ')}</h1><p>Около двадцати вопросов. Сначала повторим, где ошибался, потом новое.</p><button class="go" data-a="${s?'resume':'day'}">${s?'Продолжить занятие':'Начать сегодня'}</button></div></section>
+${exCard()}<section class="sec"><div class="w"><h2>Мои темы</h2><div class="tabs">${Object.keys(S).map(k=>`<button data-a="tab" data-k="${k}" aria-pressed="${st.tab==k}">${S[k]}</button>`).join('')}</div><div class="grid">${topics(st.tab).map(t=>{const[c,n]=level(st.tab,t);return`<button class="t" data-a="topic" data-k="${esc(t)}"><i class="dot ${c}"></i><b>${esc(t)}</b><small>${n}</small></button>`}).join('')}</div><p class="note">${st.tab=='R'?'Новые тексты откроются для тренировки после того, как встретятся на пробном ЕНТ. ':''}Тема становится зеленой, когда ответы верны в разные дни, а не за один вечер.</p></div></section>
+<section class="sec"><div class="w"><h2>Одна формула с трех сторон</h2><div class="grid">${F.map((f,i)=>`<button class="t" data-a="form" data-k="${i}"><b>${esc(f.n)}</b></button>`).join('')}</div><p class="note">Числа каждый раз новые. Прогресс сохраняется и виден на любом устройстве после входа.</p></div></section>`};
+const quiz=()=>{const s=st.ses,c=s.queue[0];
+if(!c){app.innerHTML=`<section class="hero" style="min-height:100%">${hills}<div class="w end"><h1>Занятие пройдено</h1><p>${s.errs.length?`Ошибок было ${s.errs.length}. Все исправлены, завтра проверим снова:`:'Все ответы верные с первого раза.'}</p>${s.errs.length?`<ul>${s.errs.slice(0,12).map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}<button class="go" data-a="home">К темам</button></div></section>`;return}
+const shown=['good','learn','fixed'].includes(s.ph),url=VIDEO[c.v];
+app.innerHTML=`<div class="quiz"><div class="top"><button data-a="pause">Пауза</button><div class="bar" role="progressbar" aria-valuenow="${s.done}" aria-valuemax="${s.total}"><i style="width:${s.done/s.total*100}%"></i></div><span class="tag">${s.done} из ${s.total}</span></div>
+${s.ph=='retry'?'<div class="need">Теперь выбери правильный ответ сам. Без этого дальше не пройти.</div>':c.need?'<div class="need">Этот вопрос вернулся. Проверим, запомнил ли ты.</div>':''}
+${c.tx!=null?`<div class="txt">${T[c.tx].map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}
+<p class="tag">${esc(c.tag)}</p><p class="q">${esc(c.q)}</p>
+${s.ord.map(i=>{let k='',l='';if(shown){if(i==0){k='ok';l='Верно'}else if(i==s.pick){k='bad';l='Неверно'}else k='off'}return`<button class="opt ${k}" data-a="ans" data-k="${i}" ${shown?'disabled':''}>${esc(c.o[i])}<span>${l}</span></button>`}).join('')}
+<div aria-live="polite">${shown?`<div class="msg">${s.ph=='learn'?`<strong>${HOT[Math.min((c.miss||1)-1,3)]}</strong><div class="ans">${esc(c.o[0])}</div>`:`<strong>${s.ph=='fixed'?'Верно. Скоро спрошу еще раз':c.need==1?'Запомнил!':'Верно!'}</strong>`}<p>${esc(c.e)}</p>${url&&/^https:\/\//.test(url)?`<p><a href="${esc(url)}" target="_blank" rel="noopener">Не понял? Посмотри видео</a></p>`:''}<button class="go" id="nx" data-a="next">${s.ph=='learn'?'Запомнил, ответить снова':'Дальше'}</button></div>`:''}</div></div>`;
+clearInterval(tick);if(s.ph=='learn'){const b=document.getElementById('nx'),f=()=>{const n=Math.ceil((lock-Date.now())/1000);b.disabled=n>0;b.textContent=n>0?`Читай и запоминай: ${n}`:'Запомнил, ответить снова';if(n<=0)clearInterval(tick)};f();tick=setInterval(f,250)}
+if(shown)document.getElementById('nx').scrollIntoView({block:'nearest'});else scrollTo(0,0)};
+// ===== Пробный ЕНТ раз в месяц =====
+const nums=(a,w,neg)=>{const o=[a];for(const x of[...w,...mix([a+1,a-1,a+2,a-2,a+3,a+5,a+10])])if((neg||x>=0)&&Number.isInteger(x)&&!o.includes(x)&&o.length<4)o.push(x);return o};
+const one=(q,a,e,w=[],neg)=>({q,o:nums(a,w,neg),c:0,e});
+// Задачи посложнее: темы, которых мало в базе
+const G=[
+()=>{const a=rnd(1,6),b=rnd(3,7);return one(`Реши уравнение 2^(x + ${a}) = ${2**(a+b)}.`,b,`${2**(a+b)} = 2^${a+b}. Показатели равны: x + ${a} = ${a+b}, x = ${b}.`,[a+b])},
+()=>{const a=rnd(2,12),b=rnd(4,8);return one(`Реши уравнение √(x + ${a}) = ${b}.`,b*b-a,`Возводим в квадрат: x + ${a} = ${b*b}, x = ${b*b-a}. Проверка подходит.`,[b*b+a,b-a])},
+()=>{const a=rnd(1,7),b=rnd(3,6);return one(`Реши уравнение log₂(x + ${a}) = ${b}.`,2**b-a,`x + ${a} = 2^${b} = ${2**b}, x = ${2**b-a}. Под логарифмом положительное число.`,[2**b+a,2*b-a])},
+()=>{const a=rnd(2,5),b=rnd(2,9),x=rnd(1,4);return one(`f(x) = ${a}x² + ${b}x. Найди f′(${x}).`,2*a*x+b,`f′(x) = ${2*a}x + ${b}. При x = ${x}: ${2*a*x} + ${b} = ${2*a*x+b}.`,[a*x*x+b*x,a*x+b])},
+()=>{const a=rnd(1,8),d=rnd(2,5),n=2*rnd(4,8),z=a+(n-1)*d;return one(`В арифметической прогрессии a₁ = ${a}, d = ${d}. Найди сумму первых ${n} членов.`,(a+z)*n/2,`Последний член ${z}. Сумма (${a} + ${z}) · ${n} : 2 = ${(a+z)*n/2}.`,[z,(a+z)*n])},
+()=>{const x=rnd(3,9),y=rnd(1,8);return one(`2x + y = ${2*x+y}, x − y = ${x-y}. Найди x.`,x,`Складываем уравнения: 3x = ${3*x}, x = ${x}.`,[y,3*x])},
+()=>{const a=rnd(1,5),n=rnd(3,8);return one(`Сколько целых решений у неравенства (x − ${a})(x − ${a+n}) < 0?`,n-1,`Решение: ${a} < x < ${a+n}. Концы не входят, целых чисел ${n-1}.`,[n,n+1])},
+()=>{const b=rnd(2,3),q=rnd(2,3),n=rnd(4,5);return one(`В геометрической прогрессии b₁ = ${b}, q = ${q}. Найди сумму первых ${n} членов.`,b*(q**n-1)/(q-1),`${b} · (${q}^${n} − 1) : (${q} − 1) = ${b*(q**n-1)/(q-1)}.`,[b*q**(n-1),b*q**n])}];
+// Один или несколько верных: [вопрос, верные, неверные, объяснение]
+const multi=([q,y,n,e])=>{const k=Math.min(y.length,rnd(1,3)),a=mix(y).slice(0,k),o=[...a,...mix(n).slice(0,6-k)];return{q,o,c:a.map((_,i)=>i),e}};
+const MM=[
+()=>{const p=rnd(1,4),r=p+rnd(1,4);return[`Выбери все корни уравнения x² − ${p+r}x + ${p*r} = 0 среди чисел.`,[p,r],[-p,-r,r+1,p+r+1,p+r+2,p*r+20],`Сумма корней ${p+r}, произведение ${p*r}. Корни ${p} и ${r}.`]},
+()=>['Какие выражения равны 64?',['2⁶','4³','8²','2³ · 2³','128 : 2'],['2⁵','4²','6⁴','2³ + 2³','8³','√64'],'64 = 2⁶ = 4³ = 8². При умножении степеней показатели складываются.'],
+()=>{const a=rnd(2,6),d=rnd(4,7);return[`Какие числа есть в арифметической прогрессии с a₁ = ${a} и d = ${d}?`,[a+3*d,a+5*d,a+8*d,a+10*d],[a+3*d+1,a+5*d+2,a+6*d-1,a+7*d+1,a+9*d+2],`Вычти ${a} и проверь, делится ли результат на ${d}.`]},
+()=>['У каких функций производная равна 2x?',['x²','x² + 5','x² − 3','4 + x²'],['2x²','x³','2x','x² + x','x² : 2','2'],'Производная x² равна 2x, а производная числа равна 0.'],
+()=>['Какие значения равны 1/2?',['sin 30°','cos 60°','sin 150°'],['sin 60°','cos 30°','tg 45°','sin 45°','cos 120°','sin 90°'],'sin 30° = cos 60° = sin 150° = 1/2. А cos 120° = −1/2.'],
+()=>['Какие логарифмы равны 2?',['log₃ 9','log₅ 25','log₂ 4','lg 100','log₇ 49'],['log₂ 8','log₃ 27','lg 10','log₄ 2','log₅ 5','log₂ 32'],'Логарифм равен 2, если основание в квадрате дает число.'],
+()=>{const n=rnd(3,5);return[`Какие числа являются решениями неравенства x² < ${n*n}?`,[0,1,-1,n-1,1-n].filter((x,i,a)=>a.indexOf(x)==i),[n,-n,n+1,-n-1,n+3,-n-4],`Решение: −${n} < x < ${n}. Сами концы не входят.`]}];
+const IM=[
+()=>['Какие устройства соединяют компьютеры в сеть?',['Коммутатор','Маршрутизатор','Концентратор'],['Регистр','Монитор','Сканер','Кэш-память','Архиватор','Клавиатура'],'Коммутатор, маршрутизатор и концентратор передают данные между устройствами сети.'],
+()=>['Какие выражения Python дают 5?',['11 // 2','17 % 6','abs(-5)',"len('Abaiu')"],['11 % 2','10 // 3','5 ** 2','14 // 3','20 % 6',"len('12')"],'// целая часть от деления, % остаток, len длина строки.'],
+()=>['A = 1, B = 0, C = 1. Какие выражения равны 1?',['A AND C','A OR B','NOT B','B XOR C'],['A AND B','NOT A','A XOR C','B AND C','NOT C','NOT (A OR B)'],'AND требует обе единицы, OR хотя бы одну, XOR разные значения.'],
+()=>['Какие команды SQL меняют данные в таблице?',['INSERT','UPDATE','DELETE'],['SELECT','WHERE','ORDER BY','FROM','COUNT','GROUP BY'],'INSERT добавляет, UPDATE изменяет, DELETE удаляет. SELECT только показывает.'],
+()=>['Какие величины равны 1 КиБ?',['1024 байта','8192 бита','2¹⁰ байт'],['1000 байт','1024 бита','8000 бит','100 байт','2⁸ байт','8 бит'],'1 КиБ = 2¹⁰ = 1024 байта = 8192 бита.'],
+()=>['Какие шестнадцатеричные числа меньше десятичного 20?',['F','10','13','A'],['14','1F','20','2A','FF','18'],'F = 15, 10 = 16, 13 = 19, A = 10. А 14 это уже ровно 20.'],
+()=>['В каких ссылках номер строки не изменится при копировании формулы?',['A$1','$A$1','B$1','$C$5'],['A1','$A1','$B1','B1','C1','$C5'],'Знак $ перед номером строки ее закрепляет.'],
+()=>['Какие двоичные числа больше десятичного 10?',['1011','1100','1101','1111'],['1010','1001','0111','0110','1000','0101'],'10 в двоичной системе это 1010. Сравниваем по разрядам.']];
+// Контекст: один текст и пять вопросов
+const MC=[
+()=>{const a=rnd(5,9),b=rnd(3,4),h=[4,6][rnd(0,1)];return{x:`Аквариум без крышки имеет длину ${a} дм, ширину ${b} дм и высоту ${h} дм. В 1 дм³ помещается 1 литр воды. Кран наливает ${a} литров в минуту.`,q:[one('Найди площадь дна в дм².',a*b,`${a} · ${b} = ${a*b}.`,[2*(a+b)]),one('Сколько литров вмещает аквариум?',a*b*h,`${a} · ${b} · ${h} = ${a*b*h}.`,[a+b+h]),one('Сколько литров воды в аквариуме, заполненном наполовину?',a*b*h/2,`${a*b*h} : 2 = ${a*b*h/2}.`,[a*b*h]),one('За сколько минут кран наполнит пустой аквариум?',b*h,`${a*b*h} : ${a} = ${b*h}.`,[a*b]),one('Сколько дм² стекла нужно на дно и стенки?',a*b+2*h*(a+b),`Дно ${a*b}, стенки 2 · ${h} · (${a} + ${b}) = ${2*h*(a+b)}. Всего ${a*b+2*h*(a+b)}.`,[2*(a*b+a*h+b*h),2*h*(a+b)])]}},
+()=>{const p=rnd(1,4),k=rnd(1,3),r=p+2*k;return{x:`Дана функция f(x) = x² − ${p+r}x + ${p*r}.`,q:[one('Найди больший нуль функции.',r,`x² − ${p+r}x + ${p*r} = 0. Корни ${p} и ${r}.`,[p,p+r]),one('Найди f(0).',p*r,`При x = 0 остается свободный член: ${p*r}.`,[p+r]),one('Найди абсциссу вершины параболы.',p+k,`x = ${p+r} : 2 = ${p+k}.`,[p+r]),one('Найди наименьшее значение функции.',-k*k,`Подставляем x = ${p+k}, получаем ${-k*k}.`,[k*k,p*r],1),one(`Найди f′(${r}).`,r-p,`f′(x) = 2x − ${p+r}. При x = ${r} получаем ${r-p}.`,[r+p,0])]}}];
+const IC=[
+()=>{const N=mix(['Аружан','Данияр','Мадина','Тимур','Алия','Ерлан']),B=mix([52,61,68,74,83,95]),K=mix([10,10,11,11,11,11]),t=N.map((n,i)=>[n,K[i],B[i]]),g=t.filter(r=>r[2]>70).length,w=t.filter(r=>r[1]==11&&r[2]>70).length,top=t.find(r=>r[2]==95)[0],lo=t.find(r=>r[2]==52)[0];return{x:'Таблица «Ученики» с полями Имя, Класс, Балл:',tb:[['Имя','Класс','Балл'],...t],q:[one('Сколько записей в таблице?',6,'Запись это строка, их 6. Заголовок не считаем.',[3,7,18]),one('Сколько полей в таблице?',3,'Поле это столбец: Имя, Класс, Балл.',[6,2,18]),one('Сколько строк вернет запрос с условием WHERE Балл > 70?',g,`Подходят баллы 74, 83 и 95, всего ${g}.`,[2,4]),one('Сколько строк вернет условие WHERE Класс = 11 AND Балл > 70?',w,`Оба условия выполняются у ${w}.`,[]),{q:'Чье имя будет первым при ORDER BY Балл DESC?',o:[top,lo,...N.filter(n=>n!=top&&n!=lo).slice(0,2)],c:0,e:`DESC сортирует от большего к меньшему. Наибольший балл 95: ${top}.`}]}},
+()=>{const n=rnd(10,14),k=rnd(3,4),m=[];for(let i=1;i<n;i++)if(i%k==0)m.push(i);const s=m.reduce((a,b)=>a+b,0);return{x:'Дана программа на Python:',pre:`s = 0\nfor i in range(1, ${n}):\n    if i % ${k} == 0:\n        s = s + i\nprint(s)`,q:[one('Сколько раз выполнится тело цикла?',n-1,`range(1, ${n}) дает числа от 1 до ${n-1}.`,[n,n-2]),one('Каким будет последнее значение i?',n-1,`Правая граница ${n} не входит.`,[n,n-2]),one('Сколько раз условие будет истинным?',m.length,`Делятся на ${k}: ${m.join(', ')}.`,[n-1]),one('Что выведет программа?',s,`${m.join(' + ')} = ${s}.`,[m.length,n*(n-1)/2]),one('Что выведет программа, если убрать условие if и прибавлять каждое i?',n*(n-1)/2,`Сумма чисел от 1 до ${n-1} равна ${n*(n-1)/2}.`,[s,n*(n+1)/2])]}}];
+const EX=[['H','История Казахстана',20,5],['R','Грамотность чтения',10,3],['L','Мат. грамотность',10,3],['M','Математика',50,5],['I','Информатика',50,5]];
+const seen=id=>st.q[id]&&day()-(st.q[id].l??day())<=31;
+const take=(list,n)=>[...mix(list.filter(d=>seen(d[0]))),...mix(list.filter(d=>st.q[d[0]]&&!seen(d[0]))),...mix(list.filter(d=>!st.q[d[0]]))].slice(0,n);
+const crd=d=>({q:d[3],o:d[4],c:0,e:d[5],id:d[0],tx:d[6],old:!!st.q[d[0]]});
+const build=()=>{const of=s=>D.filter(d=>d[1]==s),L=[],add=(s,k,x)=>L.push({s,k,...x,ord:mix(x.o.map((_,i)=>i))});
+ take(of('H'),20).forEach(d=>add('H',1,crd(d)));const rv=[...new Set(D.map(d=>d[7]).filter(Boolean))].map(v=>D.filter(d=>d[7]==v)),last=v=>Math.max(...v.map(d=>(st.q[d[0]]||{l:-1}).l??0));rv.sort((a,b)=>last(a)-last(b))[0].forEach(d=>add('R',1,crd(d)));take(of('L'),10).forEach(d=>add('L',1,crd(d)));
+ take(of('M'),17).forEach(d=>add('M',1,crd(d)));mix(G).forEach(f=>add('M',1,f()));
+ const ctx=(s,C)=>{const c=C[rnd(0,C.length-1)]();c.q.forEach(x=>add(s,'c',{...x,x:c.x,tb:c.tb,pre:c.pre}))};ctx('M',MC);
+ const pair=(s,a,b,o)=>add(s,'p',{q:'Установи соответствие: выбери ответ для каждой строки.',rows:[a[0],b[0]],o,c:[0,1],e:a[1]+' '+b[1]});
+ const fs=mix(F.map((_,i)=>i).slice(0,8));for(let i=0;i<5;i++){let a,b;do{a=gen(fs[i],rnd(0,2));b=gen(fs[(i+3)%8],rnd(0,2))}while(a.o[0]==b.o[0]);const o=[a.o[0],b.o[0]];for(const v of[...a.o.slice(1),...b.o.slice(1)])if(!o.includes(v)&&(o.length==2||o.length==3))o.push(v);pair('M',[a.q,a.e],[b.q,b.e],o)}
+ mix(MM).slice(0,5).forEach(f=>add('M','m',multi(f())));
+ const I=take(of('I'),25);I.forEach(d=>add('I',1,crd(d)));ctx('I',IC);
+ const used=new Set(I),term=take(of('I').filter(d=>d[0][1]!='P'&&!used.has(d)),60);for(let i=0;i<5;i++){const a=term.shift(),j=term.findIndex(d=>d[2]!=a[2]),b=term.splice(j,1)[0],o=[a[4][0],b[4][0]];const x=a[4].slice(1).find(v=>!o.includes(v));o.push(x);o.push(b[4].slice(1).find(v=>!o.includes(v)));pair('I',[a[3],a[4][0]+': '+a[5]],[b[3],b[4][0]+': '+b[5]],o)}
+ mix(IM).slice(0,5).forEach(f=>add('I','m',multi(f())));return L};
+const pts=(x,a)=>{if(a==null)return 0;if(x.k=='p')return(a[0]===0)+(a[1]===1);if(x.k!='m')return a===0?1:0;const r=a.filter(i=>x.c.includes(i)).length,w=a.length-r,m=x.c.length-r;return!r||w>1||m>1?0:w||m?1:2};
+const maxp=x=>x.k=='p'||x.k=='m'?2:1;
+const hms=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return[s/3600|0,(s/60|0)%60,s%60].map((v,i)=>i?String(v).padStart(2,'0'):v).join(':')};
+let hrs=3,calc=null,conf=false,etick;
+const nextEx=()=>{const h=st.hist||[],b=h.length?h[h.length-1].d:st.first;return b==null?30:Math.max(0,b+30-day())};
+const exCard=()=>{const n=nextEx(),h=st.hist||[],l=h[h.length-1];return`<section class="sec ex"><div class="w exw"><div><h2>Пробный ЕНТ раз в месяц</h2><p>${st.ex?'Экзамен идет, время не остановлено.':n?`Следующий через ${n} дн. Сначала накопи пройденные темы.`:'Пора проверить, что запомнилось за месяц.'}${l?` Прошлый результат: ${l.tot} из 140.`:''}</p></div><button class="go" data-a="${st.ex?'exgo':'exintro'}">${st.ex?'Вернуться к экзамену':n?'Открыть заранее':'Начать экзамен'}</button></div></section>`};
+const intro=()=>{app.innerHTML=`<div class="quiz"><div class="top"><button data-a="home2">Назад</button></div><h1>Пробный ЕНТ</h1><p style="margin:14px 0">120 заданий, 140 баллов. Сначала берем то, что ты прошел за месяц, недостающее добираем новыми заданиями.</p>
+<div class="scroll"><table><thead><tr><th>Предмет</th><th>Заданий</th><th>Баллов</th><th>Порог</th></tr></thead><tbody>${EX.map(e=>`<tr><td>${e[1]}</td><td>${e[2]==50?40:e[2]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('')}</tbody></table></div>
+<ul class="rules"><li>В профильных предметах 25 обычных заданий и 5 по одному тексту дают по 1 баллу.</li><li>5 заданий на соответствие и 5 с одним или несколькими ответами дают до 2 баллов. Одна ошибка оставляет 1 балл.</li><li>Можно пропускать вопросы, менять предмет и возвращаться.</li><li>Подсказок и правильных ответов до конца не видно. Убери телефон и конспекты, калькулятор есть здесь.</li><li>Время идет, даже если закрыть страницу. Когда оно выйдет, экзамен завершится сам.</li></ul>
+<div class="tabs"><button data-a="hrs" data-k="3" aria-pressed="${hrs==3}">3 часа</button><button data-a="hrs" data-k="4" aria-pressed="${hrs==4}">4 часа, как на настоящем ЕНТ</button></div><button class="go" data-a="exstart">Начать, засечь время</button></div>`};
+const exam=()=>{const E=st.ex;if(!E){view='home';return draw()}if(Date.now()>=E.end)return finish();
+const x=E.L[E.i],a=E.A[E.i],off=E.L.findIndex(y=>y.s==x.s),grp=E.L.filter(y=>y.s==x.s),left=E.L.filter((_,i)=>E.A[i]==null).length;
+const opt=(i,on,k,sq)=>`<button class="opt ${on?'sel':''}" data-a="ex" data-k="${k}" aria-pressed="${on}"><i class="mk ${sq?'sq':''}"></i><b>${esc(x.o[i])}</b></button>`;
+app.innerHTML=`<div class="exbar"><div class="w"><strong id="tm"></strong><button data-a="calc" aria-pressed="${!!calc}">Калькулятор</button><button data-a="conf">Завершить</button></div></div><div class="quiz exq">
+${conf?`<div class="need">${left?`Без ответа осталось: ${left}. `:''}Завершить экзамен? Изменить ответы потом нельзя.<div class="tabs" style="margin:12px 0 0"><button data-a="fin">Да, завершить</button><button data-a="noconf">Продолжить</button></div></div>`:''}
+${calc?`<div class="calc"><output>${esc(calc.s||'0')}</output><div>${['7','8','9','÷','4','5','6','×','1','2','3','−','0',',','(',')','√','C','=','+'].map(c=>`<button data-a="key" data-k="${c}">${c}</button>`).join('')}</div></div>`:''}
+<div class="tabs sub">${EX.map(e=>{const g=E.L.map((y,i)=>[y,i]).filter(z=>z[0].s==e[0]);return`<button data-a="goto" data-k="${g[0][1]}" aria-pressed="${e[0]==x.s}">${e[1]} ${g.filter(z=>E.A[z[1]]!=null).length}/${g.length}</button>`}).join('')}</div>
+<div class="nums">${grp.map((_,j)=>`<button data-a="goto" data-k="${off+j}" class="${E.A[off+j]!=null?'did':''}" ${off+j==E.i?'aria-current="true"':''}>${j+1}</button>`).join('')}</div>
+${x.tx!=null?`<div class="txt">${T[x.tx].map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}${x.x?`<div class="txt"><p>${esc(x.x)}</p>${x.pre?`<pre>${esc(x.pre)}</pre>`:''}${x.tb?`<table>${x.tb.map((r,i)=>`<tr>${r.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`:''}</div>`:''}
+<p class="tag">Задание ${E.i-off+1}${x.k=='m'?'. Верных ответов может быть от одного до трех, до 2 баллов':x.k=='p'?'. До 2 баллов':''}</p><p class="q">${esc(x.q)}</p>
+${x.k=='p'?x.rows.map((r,j)=>`<div class="row"><p>${esc(r)}</p><div class="tabs">${x.ord.map(i=>`<button data-a="ex" data-k="${j}:${i}" aria-pressed="${!!a&&a[j]===i}">${esc(x.o[i])}</button>`).join('')}</div></div>`).join(''):x.ord.map(i=>opt(i,x.k=='m'?!!a&&a.includes(i):a===i,i,x.k=='m')).join('')}
+<div class="nav"><button data-a="goto" data-k="${E.i-1}" ${E.i?'':'disabled'}>Назад</button><button class="go" data-a="${E.i<119?'goto':'conf'}" data-k="${E.i+1}">${E.i<119?'Дальше':'Завершить'}</button></div></div>`;
+clearInterval(etick);const f=()=>{const el=document.getElementById('tm');if(!el||!st.ex)return clearInterval(etick);const m=st.ex.end-Date.now();if(m<=0)return finish();el.textContent=hms(m);el.className=m<9e5?'hot':''};f();etick=setInterval(f,500)};
+const exAns=k=>{const E=st.ex,x=E.L[E.i];let a=E.A[E.i];if(x.k=='p'){const[j,i]=k.split(':').map(Number);a=a?[...a]:[null,null];a[j]=i;E.A[E.i]=a}else if(x.k=='m'){k=+k;a=a?[...a]:[];if(a.includes(k))a=a.filter(v=>v!=k);else if(a.length<3)a.push(k);E.A[E.i]=a.length?a:null}else E.A[E.i]=+k;save();const y=scrollY;draw();scrollTo(0,y)};
+const finish=()=>{clearInterval(etick);const E=st.ex;if(!E)return;const by={};let ok=0,on=0;EX.forEach(e=>by[e[0]]=0);
+E.L.forEach((x,i)=>{const p=pts(x,E.A[i]);by[x.s]+=p;if(E.A[i]!=null)count(p>0);if(x.id){if(x.old){on++;ok+=p}mark(x.id,p>0)}});
+const r={d:day(),tot:Object.values(by).reduce((a,b)=>a+b,0),by,ok,on,min:Math.round((Math.min(Date.now(),E.end)-E.t0)/6e4)};st.hist=[...(st.hist||[]),r].slice(-24);st.last={L:E.L,A:E.A};st.ex=null;calc=null;conf=false;view='res';save();draw();scrollTo(0,0)};
+const say=(x,a)=>x.k=='p'?[0,1].map(j=>`${j+1}) ${a&&a[j]!=null?x.o[a[j]]:'нет ответа'}`).join('; '):x.k=='m'?(a?a.map(i=>x.o[i]).join(', '):'нет ответа'):a==null?'нет ответа':x.o[a];
+const right=x=>x.k=='p'?`1) ${x.o[0]}; 2) ${x.o[1]}`:x.k=='m'?x.c.map(i=>x.o[i]).join(', '):x.o[0];
+const result=()=>{const h=st.hist,r=h[h.length-1],p=h[h.length-2],bad=EX.filter(e=>r.by[e[0]]<e[3]),df=p?r.tot-p.tot:0,er=st.last.L.map((x,i)=>[x,st.last.A[i]]).filter(([x,a])=>pts(x,a)<maxp(x));
+app.innerHTML=`<div class="quiz"><h1>${r.tot} из 140</h1><p style="margin:12px 0 22px">${bad.length?`Ниже порога: ${bad.map(e=>low(e[1])).join(', ')}.`:'Пороги по всем предметам пройдены.'}${p?` ${df>0?`Это на ${df} больше, чем в прошлый раз.`:df<0?`Это на ${-df} меньше, чем в прошлый раз.`:'Столько же, как в прошлый раз.'}`:''} Время: ${r.min} мин.</p>
+${EX.map(e=>`<div class="rb"><span>${e[1]}</span><b>${r.by[e[0]]} из ${e[2]}</b><div class="bar"><i style="width:${r.by[e[0]]/e[2]*100}%;${r.by[e[0]]<e[3]?'background:var(--bad)':''}"></i></div></div>`).join('')}
+${r.on?`<p class="need">Из пройденного за это время помнишь ${Math.round(r.ok/r.on*100)}%: ${r.ok} из ${r.on} карточек.</p>`:''}
+${h.length>1?`<h2>Все экзамены</h2><p style="margin-bottom:22px">${h.map(z=>z.tot).join(', ')} баллов</p>`:''}
+<h2>Разбор ошибок: ${er.length}</h2><p class="note" style="margin:0 0 14px">Ошибки по карточкам вернутся завтра в план на день.</p>
+${er.map(([x,a])=>`<details class="txt"><summary>${esc(x.k=='p'?x.rows.join(' / '):x.q)}</summary>${x.x?`<p>${esc(x.x)}</p>`:''}${x.pre?`<pre>${esc(x.pre)}</pre>`:''}<p>Твой ответ: ${esc(say(x,a))}</p><p><b>Правильно: ${esc(right(x))}</b></p><p>${esc(x.e)}</p></details>`).join('')}<button class="go" data-a="home2">К темам</button></div>`};
+const evalc=s=>{const t=s.replace(/,/g,'.').match(/\d+\.?\d*|[()+−×÷√]/g)||[];let i=0;const A=()=>{let v=B();while(t[i]=='+'||t[i]=='−')v=t[i++]=='+'?v+B():v-B();return v},B=()=>{let v=C();while(t[i]=='×'||t[i]=='÷')v=t[i++]=='×'?v*C():v/C();return v},C=()=>{const x=t[i++];if(x=='−')return-C();if(x=='√')return Math.sqrt(C());if(x=='('){const v=A();if(t[i++]!=')')throw 0;return v}if(!/^\d/.test(x||''))throw 0;return+x};const v=A();if(i<t.length||!isFinite(v))throw 0;return String(+v.toFixed(8)).replace('.',',').replace('-','−')};
+const exClick=(a,k)=>{
+ if(a=='exintro'){view='intro';draw();scrollTo(0,0)}else if(a=='hrs'){hrs=+k;draw()}
+ else if(a=='exstart'){const L=build();st.ex={L,A:L.map(()=>null),i:0,t0:Date.now(),end:Date.now()+hrs*36e5};view='exam';save();draw();scrollTo(0,0)}
+ else if(a=='exgo'){view='exam';draw()}else if(a=='home2'){view='home';draw();scrollTo(0,0)}
+ else if(a=='ex')exAns(k);else if(a=='goto'){st.ex.i=+k;conf=false;save();draw();scrollTo(0,0)}
+ else if(a=='conf'){conf=true;draw();scrollTo(0,0)}else if(a=='noconf'){conf=false;draw()}else if(a=='fin')finish();
+ else if(a=='calc'){calc=calc?null:{s:''};draw()}
+ else if(a=='key'){if(k=='C')calc.s='';else if(k=='='){try{calc.s=evalc(calc.s)}catch(e){calc.s='Ошибка'}}else calc.s=(calc.s=='Ошибка'?'':calc.s)+k;app.querySelector('output').textContent=calc.s||'0'}};
+
+// ===== Вход, сохранение на сервере, админка =====
+const sb=supabase.createClient('https://oqudyficldkncyiqkknu.supabase.co','sb_publishable_-J8IghwDARZx4m-QpXAtRw_CDDMfKAK');
+let me=null,pushT=null,dirty=false,msg='',adm=null;
+const phoneOf=v=>{let d=String(v).replace(/\D/g,'');if(d.length==10)d='7'+d;if(d.length==11&&d[0]=='8')d='7'+d.slice(1);return/^7\d{10}$/.test(d)?d:null};
+const mail=p=>p+'@ent-malik.github.io';
+const nice=p=>`+7 ${p.slice(1,4)} ${p.slice(4,7)} ${p.slice(7,9)} ${p.slice(9)}`;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const ru=s=>s?s.slice(0,10).split('-').reverse().join('.'):'';
+const plus=(from,m)=>{const d=new Date(from+'T12:00'),k=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+m);d.setDate(Math.min(k,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return iso(d)};
+const leftDays=s=>Math.round((new Date(s+'T12:00')-new Date(iso(new Date)+'T12:00'))/864e5);
+const allowed=p=>p&&(p.role=='admin'||p.access_until&&leftDays(p.access_until)>=0);
+const lkey=()=>KEY+'_'+me.id;
+const push=async()=>{clearTimeout(pushT);if(!dirty||!me)return;dirty=false;const{error}=await sb.from('progress').upsert({user_id:me.id,state:st});if(error){dirty=true;pushT=setTimeout(push,15e3)}note(error?'Нет связи. Прогресс сохранен на устройстве, отправлю позже.':'')};
+const note=t=>{const n=document.getElementById('net');n.textContent=t;n.hidden=!t};
+save=()=>{st.ts=Date.now();dirty=true;try{localStorage.setItem(lkey(),JSON.stringify(st))}catch(e){}clearTimeout(pushT);pushT=setTimeout(push,2500)};
+const fresh=()=>({q:{},ses:null,tab:'H'});
+const pull=async first=>{let loc=null;try{loc=JSON.parse(localStorage.getItem(lkey()))}catch(e){}
+ const{data,error}=await sb.from('progress').select('state').eq('user_id',me.id).maybeSingle();if(error&&first&&!loc)throw error;
+ const srv=data&&data.state;if(first){st=Object.assign(fresh(),(srv&&(!loc||(srv.ts||0)>=(loc.ts||0))?srv:loc)||{});if(loc&&(!srv||(loc.ts||0)>(srv.ts||0))){dirty=true;push()}}
+ else if(srv&&(srv.ts||0)>(st.ts||0)&&view=='home'){st=Object.assign(fresh(),srv);draw()}};
+const all=async(t,o)=>{let r=[];for(let i=0;;i+=1000){const{data,error}=await sb.from(t).select('*').order(o).range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r}};
+const loadBase=async()=>{const[t,q,v]=await Promise.all([all('texts','id'),all('questions','ord'),all('videos','subject')]);T.length=D.length=0;t.forEach(x=>T[x.id]=x.paras);
+ q.filter(x=>x.active).forEach(x=>D.push([x.id,x.subject,x.topic,x.q,x.opts,x.expl,x.text_id,x.variant]));for(const k in by)delete by[k];D.forEach(d=>by[d[0]]=d);for(const k in VIDEO)delete VIDEO[k];v.forEach(x=>VIDEO[x.subject+'/'+x.topic]=x.url)};
+const boot=async()=>{const{data:{session}}=await sb.auth.getSession();if(!session){me=null;view=location.hash=='#setup'?'setup':'login';return draw()}
+ try{const{data,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(error)throw error;me=data;
+  if(!allowed(me)){view='closed';return draw()}await Promise.all([loadBase(),pull(true)]);
+  if(!D.length){view=me.role=='admin'?'admin':'empty';if(view=='admin')await loadAdm();return draw()}
+  view=st.ex?'exam':st.ses&&st.ses.queue.length&&st.ses.ph!='ask'?'quiz':'home';draw()}
+ catch(e){view='fail';draw()}};
+const shell=(h,b)=>`<section class="hero gate">${hills}<div class="w"><div class="msg form"><h1>${h}</h1>${b}</div></div></section>`;
+const err=()=>msg?`<p class="err" role="alert">${esc(msg)}</p>`:'';
+const fld=(id,l,a)=>`<label for="${id}">${l}</label><input id="${id}" name="${id}" ${a}>`;
+const VIEWS={
+ load:()=>shell('ENT Malik','<p>Загружаю задания...</p>'),
+ login:()=>shell('Вход','<form data-f="login">'+fld('phone','Номер телефона','type="tel" autocomplete="username" placeholder="+7 700 000 00 00" required')+fld('pass','Пароль','type="password" autocomplete="current-password" required')+err()+'<button class="go">Войти</button></form><p class="note">Номер и пароль выдает администратор.</p>'),
+ setup:()=>shell('Первый вход администратора','<form data-f="setup">'+fld('code','Одноразовый код','autocomplete="off" required')+fld('name','Имя','autocomplete="name" required')+fld('phone','Номер телефона','type="tel" autocomplete="username" required')+fld('pass','Придумайте пароль, от 8 знаков','type="password" autocomplete="new-password" minlength="8" required')+fld('pass2','Повторите пароль','type="password" autocomplete="new-password" required')+err()+'<button class="go">Создать администратора</button></form>'),
+ closed:()=>shell('Доступ закрыт',`<p>${me&&me.access_until?`Срок закончился ${ru(me.access_until)}. Прогресс сохранен, после продления можно продолжить.`:'Доступ еще не открыт.'} Напиши администратору.</p><button class="go" data-a="out">Выйти</button>`),
+ empty:()=>shell('Заданий пока нет','<p>Администратор еще не загрузил базу.</p><button class="go" data-a="out">Выйти</button>'),
+ fail:()=>shell('Нет связи','<p>Не удалось загрузить задания. Проверь интернет.</p><button class="go" data-a="retry">Попробовать снова</button>'),
+ admin:()=>admView()};
+const userbar=()=>{const t=(st.days||{})[day()]||[0,0];return`<div class="w ub"><span>${esc(me.name)}${t[0]?`. Сегодня ответов: ${t[0]}, верных ${t[1]}`:''}</span>${me.role=='admin'?'<button data-a="admin">Ученики</button>':`<span class="tag">Доступ до ${ru(me.access_until)}</span>`}<button data-a="out">Выйти</button></div>`};
+const count=ok=>{const d=st.days||(st.days={}),k=day(),r=d[k]||(d[k]=[0,0]);r[0]++;if(ok)r[1]++;for(const x in d)if(x<k-90)delete d[x]};
+
+const loadAdm=async()=>{const[a,b]=await Promise.all([sb.from('profiles').select('*').order('created_at'),sb.from('progress').select('user_id,updated_at,q:state->q,hist:state->hist,days:state->days')]);if(a.error||b.error)throw a.error||b.error;adm={L:a.data,P:Object.fromEntries(b.data.map(x=>[x.user_id,x])),open:null,del:null,made:null,pw:null}};
+const share=(q,l)=>l.length?Math.round(l.reduce((n,d)=>n+Math.min((q[d[0]]||{s:0}).s,2)/2,0)/l.length*100):0;
+const newPass=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint32Array(10));return[...r].map(x=>a[x%a.length]).join('')};
+const admRow=p=>{const s=adm.P[p.id]||{},q=s.q||{},dd=s.days||{},t=day(),n=p.access_until?leftDays(p.access_until):-1,wk=Object.entries(dd).filter(([k])=>k>t-7).reduce((a,[,v])=>a+v[0],0),h=s.hist||[],act=n>=0,op=adm.open==p.id;
+return`<article class="stu"><div class="sh"><div><b>${esc(p.name)}</b><span class="tag">${nice(p.phone)}</span></div><span class="pill ${act?n<=7?'soon':'on':'offp'}">${act?`до ${ru(p.access_until)}, осталось ${n} дн.`:'доступ закрыт'}</span></div>
+<div class="kp"><div><b>${share(q,D)}%</b>усвоено</div><div><b>${wk}</b>ответов за 7 дней</div><div><b>${h.length?h[h.length-1].tot:'нет'}</b>${h.length?'баллов на ЕНТ':'пробных ЕНТ'}</div><div><b>${s.updated_at?ru(iso(new Date(s.updated_at))).slice(0,5):'нет'}</b>был на сайте</div></div>
+<div class="tabs"><button data-a="ext" data-k="${p.id}:1">+1 месяц</button><button data-a="ext" data-k="${p.id}:3">+3 месяца</button>${act?`<button data-a="shut" data-k="${p.id}">Закрыть доступ</button>`:''}<button data-a="more" data-k="${p.id}" aria-expanded="${op}">${op?'Свернуть':'Подробнее'}</button></div>
+${op?`<div class="det">${Object.keys(S).map(k=>{const v=share(q,D.filter(d=>d[1]==k));return`<div class="rb"><span>${S[k]}</span><b>${v}%</b><div class="bar"><i style="width:${v}%"></i></div></div>`}).join('')}
+<p><b>Слабые темы:</b> ${esc(Object.keys(S).flatMap(k=>[...new Set(D.filter(d=>d[1]==k).map(d=>d[2]))].filter(z=>{const l=D.filter(d=>d[1]==k&&d[2]==z);return l.some(d=>q[d[0]])&&share(q,l)<40}).map(z=>S[k]+', '+z)).join('; ')||'пока нет данных')}</p>
+<p><b>Пробные ЕНТ:</b> ${h.length?h.map(z=>`${ru(new Date(z.d*864e5).toISOString())}: ${+z.tot} из 140`).join('; '):'не сдавал'}</p>
+<div class="days" role="img" aria-label="Ответы за 14 дней">${Array.from({length:14},(_,i)=>{const v=(dd[t-13+i]||[0])[0];return`<i title="${v}" style="height:${Math.min(100,v*1.5)+3}%"></i>`}).join('')}</div><p class="note" style="margin-top:4px">Ответы по дням за две недели</p>
+<div class="tabs"><button data-a="npw" data-k="${p.id}">Новый пароль</button><button data-a="del" data-k="${p.id}">Удалить ученика</button></div>
+${adm.del==p.id?`<div class="need">Удалить ученика и весь его прогресс? Вернуть будет нельзя.<div class="tabs" style="margin:12px 0 0"><button data-a="delyes" data-k="${p.id}">Да, удалить</button><button data-a="delno">Отмена</button></div></div>`:''}</div>`:''}</article>`};
+const admView=()=>{const L=adm.L.filter(p=>p.role!='admin'),on=L.filter(p=>allowed(p)).length;return`<div class="w adm"><div class="top"><button data-a="${D.length?'home2':'out'}">${D.length?'К тренажеру':'Выйти'}</button></div><h1>Ученики</h1><p style="margin:10px 0 22px">Всего ${L.length}, доступ открыт у ${on}.</p>${err()}
+${adm.made?`<div class="need">Передайте ученику. Пароль показан один раз.<pre id="cred">${esc(adm.made)}</pre><button data-a="copy">Скопировать</button></div>`:''}
+<div class="ag"><div>${L.map(admRow).join('')||'<p class="txt">Учеников пока нет. Добавьте первого.</p>'}</div>
+<aside><form class="msg form" data-f="add"><h2>Новый ученик</h2>${fld('an','Имя','autocomplete="off" required')}${fld('ap','Номер телефона','type="tel" autocomplete="off" required')}${fld('aw','Пароль',`autocomplete="off" minlength="8" value="${newPass()}" required`)}<label for="am">Доступ</label><select id="am"><option value="1">1 месяц</option><option value="3" selected>3 месяца</option><option value="6">6 месяцев</option><option value="12">12 месяцев</option></select><button class="go">Добавить и открыть доступ</button></form>
+<form class="msg form" data-f="vid"><h2>Видео к теме</h2><label for="vt">Тема</label><select id="vt">${Object.keys(S).map(k=>`<optgroup label="${S[k]}">${[...new Set(D.filter(d=>d[1]==k).map(d=>d[2]))].map(z=>`<option value="${esc(k+'/'+z)}">${esc(z)}${VIDEO[k+'/'+z]?' (есть видео)':''}</option>`).join('')}</optgroup>`).join('')}</select>${fld('vu','Ссылка YouTube','type="url" placeholder="https://youtu.be/..."')}<button class="go">Сохранить</button><p class="note">Пустая ссылка убирает видео.</p></form>
+<form class="msg form" data-f="imp"><h2>База заданий</h2><p>Сейчас в базе: ${D.length}.</p><label for="fi">Файл base-ent.json</label><input id="fi" type="file" accept=".json,application/json" required><button class="go">Загрузить</button><p class="note">Новые задания добавятся, а с тем же номером обновятся.</p></form></aside></div></div>`};
+const call=async b=>{const{data,error}=await sb.functions.invoke('admin',{body:b});if(error){let t='Нет связи с сервером';try{t=(await error.context.json()).error||t}catch(e){}throw Error(t)}return data};
+const patch=async(id,v)=>{const{data,error}=await sb.from('profiles').update(v).eq('id',id).select();if(error||!data.length)throw Error('Не удалось сохранить');Object.assign(adm.L.find(p=>p.id==id),data[0])};
+const cred=(p,w)=>`Сайт: ${location.origin+location.pathname}\nЛогин: ${nice(p)}\nПароль: ${w}`;
+const act=async f=>{msg='';try{await f()}catch(e){msg=e.message||'Ошибка'}draw()};
+const cloudClick=async(a,k)=>{
+ if(a=='out'){await push();const id=me&&lkey();await sb.auth.signOut();if(!dirty&&id)try{localStorage.removeItem(id)}catch(e){}st=fresh();me=null;D.length=0;msg='';view='login';draw()}
+ else if(a=='retry'){view='load';draw();boot()}
+ else if(a=='admin')act(async()=>{await loadAdm();view='admin'});
+ else if(a=='ext')act(async()=>{const[id,m]=k.split(':'),p=adm.L.find(x=>x.id==id),t=iso(new Date);await patch(id,{access_until:plus(p.access_until>t?p.access_until:t,+m)})});
+ else if(a=='shut')act(()=>{const d=new Date;d.setDate(d.getDate()-1);return patch(k,{access_until:iso(d)})});
+ else if(a=='more'){adm.open=adm.open==k?null:k;adm.del=null;draw()}
+ else if(a=='del'){adm.del=k;draw()}else if(a=='delno'){adm.del=null;draw()}
+ else if(a=='delyes')act(async()=>{await call({action:'delete',id:k});adm.L=adm.L.filter(p=>p.id!=k);adm.open=adm.del=null});
+ else if(a=='npw')act(async()=>{const w=newPass();await call({action:'password',id:k,password:w});adm.made=cred(adm.L.find(p=>p.id==k).phone,w);scrollTo(0,0)});
+ else if(a=='copy')navigator.clipboard.writeText(adm.made).catch(()=>{})};
+app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dataset.f,v=i=>document.getElementById(i).value,btn=e.target.querySelector('.go');btn.disabled=true;msg='';
+ const keep={};e.target.querySelectorAll('input:not([type=file]):not([type=password]),select').forEach(i=>keep[i.id]=i.value);
+ try{
+  if(f=='login'){const p=phoneOf(v('phone'));if(!p)throw Error('Проверь номер телефона');const{error}=await sb.auth.signInWithPassword({email:mail(p),password:v('pass')});if(error)throw Error(/invalid/i.test(error.message)?'Номер или пароль не подходят':'Не удалось войти. Проверь интернет и попробуй еще раз.');view='load';draw();return boot()}
+  if(f=='setup'){if(v('pass')!=v('pass2'))throw Error('Пароли не совпадают');const p=phoneOf(v('phone'));if(!p)throw Error('Проверьте номер телефона');const w=v('pass');await call({action:'setup',code:v('code').trim(),name:v('name'),phone:p,password:w});const{error}=await sb.auth.signInWithPassword({email:mail(p),password:w});if(error)throw Error('Администратор создан. Откройте страницу входа.');history.replaceState(null,'',location.pathname);view='load';draw();return boot()}
+  if(f=='add'){const p=phoneOf(v('ap'));if(!p)throw Error('Проверьте номер телефона');const w=v('aw');await call({action:'create',name:v('an'),phone:p,password:w,until:plus(iso(new Date),+v('am'))});const o=adm.open;await loadAdm();adm.open=o;adm.made=cred(p,w);draw();return scrollTo(0,0)}
+  if(f=='vid'){const s=v('vt'),i=s.indexOf('/'),subject=s.slice(0,i),topic=s.slice(i+1),url=v('vu').trim();if(url&&!/^https:\/\//.test(url))throw Error('Ссылка должна начинаться с https://');const{error}=url?await sb.from('videos').upsert({subject,topic,url}):await sb.from('videos').delete().eq('subject',subject).eq('topic',topic);if(error)throw Error('Не удалось сохранить видео');if(url)VIDEO[s]=url;else delete VIDEO[s];return draw()}
+  if(f=='imp'){let j;try{j=JSON.parse(await document.getElementById('fi').files[0].text())}catch(e){throw Error('Это не файл базы')}if(!Array.isArray(j.questions)||!Array.isArray(j.texts))throw Error('В файле нет заданий');for(const[t,l]of[['texts',j.texts],['questions',j.questions]])for(let i=0;i<l.length;i+=100){const{error}=await sb.from(t).upsert(l.slice(i,i+100));if(error)throw Error('Загрузка остановилась: '+error.message)}await loadBase();return draw()}
+ }catch(x){msg=x.message||'Ошибка';draw();for(const i in keep){const el=document.getElementById(i);if(el)el.value=keep[i]}}});
+addEventListener('visibilitychange',()=>{if(!me||!allowed(me))return;if(document.hidden)push();else if(!dirty)pull(false).catch(()=>{})});
+addEventListener('online',()=>dirty&&push());
+
+let view='load';
+const draw=()=>VIEWS[view]?app.innerHTML=VIEWS[view]():view=='exam'?exam():view=='intro'?intro():view=='res'?result():view=='quiz'&&st.ses?quiz():home();
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const{a,k}=b.dataset;
+ if(a=='day'){view='quiz';start(dayList().map(card),'day')}
+ else if(a=='resume'){view='quiz';draw()}
+ else if(a=='topic'){view='quiz';start(pick(D.filter(d=>d[1]==st.tab&&d[2]==k),10).map(card),k)}
+ else if(a=='form'){view='quiz';start([0,1,2,0,1,2].map(x=>gen(+k,x)),'f')}
+ else if(a=='tab'){st.tab=k;save();draw()}
+ else if(a=='ans')answer(+k);else if(a=='next')next();
+ else if(a=='pause'){view='home';draw();scrollTo(0,0)}
+ else if(['out','retry','admin','ext','shut','more','del','delno','delyes','npw','copy'].includes(a))cloudClick(a,k);
+ else if(a!='home')exClick(a,k);
+ else{st.ses=null;view='home';save();draw();scrollTo(0,0)}});
+addEventListener('keydown',e=>{if(view!='quiz'&&view!='exam')return;const o=app.querySelectorAll('.opt:enabled');if(o[e.key-1])o[e.key-1].click()});
+// Отдых для глаз раз в 20 минут
+const R=document.getElementById('rest');setInterval(()=>{if((view=='quiz'||view=='exam')&&!document.hidden){R.innerHTML='<div class="rest" role="status"><span>Дай глазам отдохнуть: посмотри вдаль 20 секунд.</span><button>Готово</button></div>';R.querySelector('button').onclick=()=>R.innerHTML=''}},12e5);
+draw();boot();
+}
