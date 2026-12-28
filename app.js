@@ -34,15 +34,15 @@ const card=id=>{const d=by[id];return{id,q:d[3],o:d[4],e:d[5],tx:d[6],al:d[8]?d[
 
 // Чтение: варианты 2-7 и 14-19 для занятий, остальные закрыты до экзамена
 const free=v=>v<=7||v>=14&&v<=19;
-const open=d=>!d[7]||free(d[7])||!!st.q[d[0]];
+const open=d=>!d[7]||free(d[7])||D.some(x=>x[7]==d[7]&&st.q[x[0]]);
 const TC='https://testcenter.kz/wp-content/uploads/',OFF={R:[['Образец НЦТ на русском',TC+'2024/12/obr_var_test_08.pdf'],['Демоверсии 2022 и 2023 на «Решу ЕНТ»','https://rl-ent.sdamgia.ru/test?category_id=24&filter=all'],['Пробное тестирование НЦТ','https://prob-ent.testcenter.kz/']],M:[['Образец НЦТ',TC+'2024/12/obr_var_test_16.pdf'],['Пробное тестирование НЦТ','https://prob-ent.testcenter.kz/']],I:[['Образец НЦТ',TC+'2024/12/obr_var_test_09.pdf'],['Пробное тестирование НЦТ','https://prob-ent.testcenter.kz/']],L:[['Образец НЦТ',TC+'2024/12/obr_var_test_13.pdf'],['Пробное тестирование НЦТ','https://prob-ent.testcenter.kz/']],H:[['Пробное тестирование НЦТ','https://prob-ent.testcenter.kz/']]};
 const offBox=()=>`<div class="off"><h3>Официальные варианты и демоверсии</h3><p>Откроются на сайте источника. ИИН вводи только на сайте НЦТ.</p><div class="tabs">${OFF[st.tab].map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>`).join('')}</div></div>`;
 const topics=s=>[...new Set(D.filter(d=>d[1]==s&&open(d)).map(d=>d[2]))];
-const level=(s,t)=>{const a=D.filter(d=>d[1]==s&&d[2]==t),k=a.filter(d=>st.q[d[0]]);if(!k.length)return['','не начата'];const v=a.reduce((n,d)=>n+Math.min((st.q[d[0]]||{s:0}).s,2)/2,0)/a.length;return v>=.85?['g','усвоена']:v>=.4?['y','почти']:['r','учить']};
-const pick=(list,n)=>{list=list.filter(open);const t=day(),due=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due<=t)),nw=list.filter(d=>!st.q[d[0]]),rest=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due>t));const z=[...due,...nw,...rest].slice(0,n).map(d=>d[0]);return z[0]&&z[0][0]=='R'?z.sort():z};
+const level=(s,t)=>{const a=D.filter(d=>d[1]==s&&d[2]==t),k=a.filter(d=>st.q[d[0]]);if(!k.length)return['','не начата'];const v=a.reduce((n,d)=>n+Math.min((st.q[d[0]]||{s:0}).s,2)/2,0)/a.length;return v>=.85&&!a.some(d=>holds(d[0]))?['g','усвоена']:v>=.4?['y','почти']:['r','учить']};
+const pick=(list,n)=>{list=list.filter(open);const t=day(),W=list.filter(d=>waits(d[0]));list=list.filter(d=>!waits(d[0]));const due=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due<=t)),nw=list.filter(d=>!st.q[d[0]]),rest=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due>t));const z=[...W,...due,...nw,...rest].slice(0,n).map(d=>d[0]);return z[0]&&z[0][0]=='R'?z.sort():z};
 const dayList=()=>{const t=day(),p=today(),err=mix(D.filter(d=>st.q[d[0]]&&st.q[d[0]].s==0&&st.q[d[0]].due<=t&&!p.includes(d[1]))).slice(0,p.length?5:15).map(d=>d[0]);return[...err,...p.flatMap(s=>{const n=10,a=D.filter(d=>d[1]==s),h=pick(a.filter(hard),Math.round(n*.4));return[...pick(a.filter(d=>!hard(d)),n-h.length),...h]})]};
 const start=(items,name)=>{st.ses={name,queue:items,total:items.length,done:0,errs:[],ph:'ask'};deal();save();draw()};
-const deal=()=>{const s=st.ses,c=s.queue[0];s.ph='ask';s.pick=null;if(c)s.ord=mix(c.o.map((_,i)=>i))};
+const deal=()=>{const s=st.ses,c=s.queue[0];s.ph='ask';s.pick=null;s.hl=0;s.ck=s.co=s.rp=null;if(c)s.ord=mix(c.o.map((_,i)=>i))};
 const mark=(id,ok)=>{const t=day(),r=st.q[id]||{s:0,due:t};if(ok){if(r.due<=t){r.due=t+STEP[Math.min(r.s,4)];r.s++}}else{r.s=0;r.due=t+1}r.l=t;st.first??=t;st.q[id]=r};
 
 const HOT=['Стоп! Запомни правильный ответ','Заучи правильный ответ','Прочитай вслух и запомни','Еще раз: заучи, он вернется'];
@@ -72,7 +72,7 @@ ${s.ph=='retry'?'<div class="need">Теперь выбери правильны�
 ${c.tx!=null?`<div class="txt">${T[c.tx].map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}
 <p class="tag">${esc(c.tag)}</p>${qh(c.q)}
 ${s.ord.map(i=>{let k='',l='';if(shown){if(i==0){k='ok';l='Верно'}else if(i==s.pick){k='bad';l='Неверно'}else k='off'}return`<button class="opt ${k}" data-a="ans" data-k="${i}" ${shown?'disabled':''}>${esc(c.o[i])}<span>${l}</span></button>`}).join('')}
-${shown?'':'<button class="dk" data-a="ans" data-k="-1">Не знаю</button>'}<div aria-live="polite">${shown?`<div class="msg">${s.ph=='learn'?`<strong>${s.dk?'Честно. Теперь запомни ответ':HOT[Math.min((c.miss||1)-1,3)]}</strong><div class="ans">${esc(c.o[0])}</div>`:`<strong>${s.ph=='fixed'?'Верно. Скоро спрошу еще раз':c.need==1?'Запомнил!':'Верно!'}</strong>`}<p>${esc(c.e)}</p>${url&&/^https:\/\//.test(url)?`<p><a href="${esc(url)}" target="_blank" rel="noopener">Не понял? Посмотри видео</a></p>`:''}<button class="go" id="nx" data-a="next">${s.ph=='learn'?'Запомнил, ответить снова':'Дальше'}</button></div>`:''}</div></div>`;
+${shown?'':'<button class="dk" data-a="ans" data-k="-1">Не знаю</button>'}<div aria-live="polite">${shown?`<div class="msg">${s.ph=='learn'?`<strong>${s.dk?'Честно. Теперь запомни ответ':HOT[Math.min((c.miss||1)-1,3)]}</strong><div class="ans">${esc(c.o[0])}</div>`:`<strong>${s.ph=='fixed'?'Верно. Скоро спрошу еще раз':c.need==1?'Запомнил!':'Верно!'}</strong>`}<p>${esc(c.e)}</p>${url&&/^https:\/\//.test(url)?`<p><a href="${esc(url)}" target="_blank" rel="noopener">Не понял? Посмотри видео</a></p>`:''}${helpHtml(s,c)}<button class="go" id="nx" data-a="next">${s.ph=='learn'?'Запомнил, ответить снова':'Дальше'}</button></div>`:''}</div></div>`;
 clearInterval(tick);if(s.ph=='learn'){const b=document.getElementById('nx'),f=()=>{const n=Math.ceil((lock-Date.now())/1000);b.disabled=n>0;b.textContent=n>0?`Читай и запоминай: ${n}`:'Запомнил, ответить снова';if(n<=0)clearInterval(tick)};f();tick=setInterval(f,250)}
 if(shown)document.getElementById('nx').scrollIntoView({block:'nearest'});else scrollTo(0,0)};
 // ===== Пробный ЕНТ раз в месяц =====
@@ -139,7 +139,7 @@ const intro=()=>{app.innerHTML=`<div class="quiz"><div class="top"><button data-
 <ul class="rules"><li>В профильных предметах 25 обычных заданий и 5 по одному тексту дают по 1 баллу.</li><li>5 заданий на соответствие и 5 с одним или несколькими ответами дают до 2 баллов. Одна ошибка оставляет 1 балл.</li><li>Можно пропускать вопросы, менять предмет и возвращаться.</li><li>Кнопки «Не знаю» здесь нет, как на настоящем ЕНТ. Не знаешь, пропусти и вернись позже.</li><li>Подсказок и правильных ответов до конца не видно. Убери телефон и конспекты, калькулятор есть здесь.</li><li>Время идет, даже если закрыть страницу. Когда оно выйдет, экзамен завершится сам.</li></ul>
 <div class="tabs"><button data-a="hrs" data-k="3" aria-pressed="${hrs==3}">3 часа</button><button data-a="hrs" data-k="4" aria-pressed="${hrs==4}">4 часа, как на настоящем ЕНТ</button></div><button class="go" data-a="exstart">Начать, засечь время</button></div>`};
 const exam=()=>{const E=st.ex;if(!E){view='home';return draw()}if(Date.now()>=E.end)return finish();
-const x=E.L[E.i],a=E.A[E.i],off=E.L.findIndex(y=>y.s==x.s),grp=E.L.filter(y=>y.s==x.s),left=E.L.filter((_,i)=>E.A[i]==null).length;
+if(E.o)E.o[E.i]=1;const x=E.L[E.i],a=E.A[E.i],off=E.L.findIndex(y=>y.s==x.s),grp=E.L.filter(y=>y.s==x.s),left=E.L.filter((_,i)=>E.A[i]==null).length;
 const opt=(i,on,k,sq)=>`<button class="opt ${on?'sel':''}" data-a="ex" data-k="${k}" aria-pressed="${on}"><i class="mk ${sq?'sq':''}"></i><b>${esc(x.o[i])}</b></button>`;
 app.innerHTML=`<div class="exbar"><div class="w"><strong id="tm"></strong><button data-a="calc" aria-pressed="${!!calc}">Калькулятор</button><button data-a="conf">Завершить</button></div></div><div class="quiz exq">
 ${conf?`<div class="need">${left?`Без ответа осталось: ${left}. `:''}Завершить экзамен? Изменить ответы потом нельзя.<div class="tabs" style="margin:12px 0 0"><button data-a="fin">Да, завершить</button><button data-a="noconf">Продолжить</button></div></div>`:''}
@@ -153,21 +153,21 @@ ${x.k=='p'?x.rows.map((r,j)=>`<div class="row">${r.includes('\n')?qh(r):`<p>${es
 clearInterval(etick);const f=()=>{const el=document.getElementById('tm');if(!el||!st.ex)return clearInterval(etick);const m=st.ex.end-Date.now();if(m<=0)return finish();el.textContent=hms(m);el.className=m<9e5?'hot':''};f();etick=setInterval(f,500)};
 const exAns=k=>{const E=st.ex,x=E.L[E.i];let a=E.A[E.i];if(x.k=='p'){const[j,i]=k.split(':').map(Number);a=a?[...a]:[null,null];a[j]=i;E.A[E.i]=a}else if(x.k=='m'){k=+k;a=a?[...a]:[];if(a.includes(k))a=a.filter(v=>v!=k);else if(a.length<3)a.push(k);E.A[E.i]=a.length?a:null}else E.A[E.i]=+k;save();const y=scrollY;draw();scrollTo(0,y)};
 const finish=()=>{clearInterval(etick);const E=st.ex;if(!E)return;const by={};let ok=0,on=0;EX.forEach(e=>by[e[0]]=0);
-E.L.forEach((x,i)=>{const p=pts(x,E.A[i]);by[x.s]+=p;if(E.A[i]!=null)count(p>0);if(x.id){if(x.old){on++;ok+=p}mark(x.id,p>0);if(!p)remember({id:x.id},E.A[i]==null?'dk':'bad')}});
-const r={d:day(),tot:Object.values(by).reduce((a,b)=>a+b,0),by,ok,on,min:Math.round((Math.min(Date.now(),E.end)-E.t0)/6e4)};st.hist=[...(st.hist||[]),r].slice(-24);st.last={L:E.L,A:E.A};st.ex=null;calc=null;conf=false;view='res';save();draw();scrollTo(0,0)};
+E.L.forEach((x,i)=>{const p=pts(x,E.A[i]);by[x.s]+=p;if(E.A[i]!=null)count(p>0);if(x.id&&seenEx(E,i)){if(x.old){on++;ok+=p}mark(x.id,p>0);if(!p)remember({id:x.id},E.A[i]==null?'dk':'bad')}});
+const r={d:day(),tot:Object.values(by).reduce((a,b)=>a+b,0),by,ok,on,min:Math.round((Math.min(Date.now(),E.end)-E.t0)/6e4)};st.hist=[...(st.hist||[]),r].slice(-24);st.last={L:E.L,A:E.A,o:E.o};st.ex=null;calc=null;conf=false;view='res';save();draw();scrollTo(0,0)};
 const say=(x,a)=>x.k=='p'?[0,1].map(j=>`${j+1}) ${a&&a[j]!=null?x.o[a[j]]:'нет ответа'}`).join('; '):x.k=='m'?(a?a.map(i=>x.o[i]).join(', '):'нет ответа'):a==null?'нет ответа':x.o[a];
 const right=x=>x.k=='p'?`1) ${x.o[0]}; 2) ${x.o[1]}`:x.k=='m'?x.c.map(i=>x.o[i]).join(', '):x.o[0];
-const result=()=>{const h=st.hist,r=h[h.length-1],p=h[h.length-2],bad=EX.filter(e=>r.by[e[0]]<e[3]),df=p?r.tot-p.tot:0,er=st.last.L.map((x,i)=>[x,st.last.A[i]]).filter(([x,a])=>pts(x,a)<maxp(x));
+const result=()=>{const h=st.hist,r=h[h.length-1],p=h[h.length-2],bad=EX.filter(e=>r.by[e[0]]<e[3]),df=p?r.tot-p.tot:0,er=st.last.L.map((x,i)=>[x,st.last.A[i],seenEx(st.last,i)]).filter(([x,a,o])=>o&&pts(x,a)<maxp(x)),un=st.last.L.filter((_,i)=>!seenEx(st.last,i)).length;
 app.innerHTML=`<div class="quiz"><h1>${r.tot} из 140</h1><p style="margin:12px 0 22px">${bad.length?`Ниже порога: ${bad.map(e=>low(e[1])).join(', ')}.`:'Пороги по всем предметам пройдены.'}${p?` ${df>0?`Это на ${df} больше, чем в прошлый раз.`:df<0?`Это на ${-df} меньше, чем в прошлый раз.`:'Столько же, как в прошлый раз.'}`:''} Время: ${r.min} мин.</p>
 ${EX.map(e=>`<div class="rb"><span>${e[1]}</span><b>${r.by[e[0]]} из ${e[2]}</b><div class="bar"><i style="width:${r.by[e[0]]/e[2]*100}%;${r.by[e[0]]<e[3]?'background:var(--bad)':''}"></i></div></div>`).join('')}
 ${r.on?`<p class="need">Из пройденного за это время помнишь ${Math.round(r.ok/r.on*100)}%: ${r.ok} из ${r.on} карточек.</p>`:''}
 ${h.length>1?`<h2>Все экзамены</h2><p style="margin-bottom:22px">${h.map(z=>z.tot).join(', ')} баллов</p>`:''}
-${pdfBox()}<h2>Разбор ошибок: ${er.length}</h2><p class="note" style="margin:0 0 14px">Ошибки по карточкам вернутся завтра в план на день.</p>
+${un?`<p class="need">Не открыл вопросов: ${un}. Баллов за них нет, но ошибками мы их не считаем. Ответы не показываем, чтобы вопросы остались новыми. В следующий раз следи за временем.</p>`:''}${pdfBox()}<p class="note" style="margin:0 0 18px">Часть заданий ты уже проходил, поэтому на настоящем ЕНТ балл может быть ниже.</p><h2>Разбор ошибок: ${er.length}</h2><p class="note" style="margin:0 0 14px">Ошибки по карточкам вернутся завтра в план на день.</p>
 ${er.map(([x,a])=>`<details class="txt"><summary>${esc((x.k=='p'?x.rows.join(' / '):x.q).split('\n')[0])}</summary>${x.k!='p'&&x.q.includes('\n')?`<pre class="code">${esc(x.q.slice(x.q.indexOf('\n')+1))}</pre>`:''}${x.x?`<p>${esc(x.x)}</p>`:''}${x.pre?`<pre>${esc(x.pre)}</pre>`:''}<p>Твой ответ: ${esc(say(x,a))}</p><p><b>Правильно: ${esc(right(x))}</b></p><p>${esc(x.e)}</p></details>`).join('')}<button class="go" data-a="home2">К темам</button></div>`};
 const evalc=s=>{const t=s.replace(/,/g,'.').match(/\d+\.?\d*|[()+−×÷√]/g)||[];let i=0;const A=()=>{let v=B();while(t[i]=='+'||t[i]=='−')v=t[i++]=='+'?v+B():v-B();return v},B=()=>{let v=C();while(t[i]=='×'||t[i]=='÷')v=t[i++]=='×'?v*C():v/C();return v},C=()=>{const x=t[i++];if(x=='−')return-C();if(x=='√')return Math.sqrt(C());if(x=='('){const v=A();if(t[i++]!=')')throw 0;return v}if(!/^\d/.test(x||''))throw 0;return+x};const v=A();if(i<t.length||!isFinite(v))throw 0;return String(+v.toFixed(8)).replace('.',',').replace('-','−')};
 const exClick=(a,k)=>{
  if(a=='exintro'){view='intro';draw();scrollTo(0,0)}else if(a=='hrs'){hrs=+k;draw()}
- else if(a=='exstart'){const L=build();st.ex={L,A:L.map(()=>null),i:0,t0:Date.now(),end:Date.now()+hrs*36e5};view='exam';save();draw();scrollTo(0,0)}
+ else if(a=='exstart'){const L=build();st.ex={L,A:L.map(()=>null),o:L.map(()=>0),i:0,t0:Date.now(),end:Date.now()+hrs*36e5};view='exam';save();draw();scrollTo(0,0)}
  else if(a=='exgo'){view='exam';draw()}else if(a=='home2'){view='home';draw();scrollTo(0,0)}
  else if(a=='ex')exAns(k);else if(a=='goto'){st.ex.i=+k;conf=false;save();draw();scrollTo(0,0)}
  else if(a=='conf'){conf=true;draw();scrollTo(0,0)}else if(a=='noconf'){conf=false;draw()}else if(a=='fin')finish();
@@ -196,7 +196,7 @@ const pull=async first=>{let loc=null;try{loc=JSON.parse(localStorage.getItem(lk
  else if(srv&&(srv.ts||0)>(st.ts||0)&&view=='home'){st=Object.assign(fresh(),srv);draw()}};
 const all=async(t,o)=>{let r=[];for(let i=0;;i+=1000){const{data,error}=await sb.from(t).select('*').order(o).range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r}};
 const loadBase=async()=>{const[t,q,v]=await Promise.all([all('texts','id'),all('questions','ord'),all('videos','subject')]);T.length=D.length=0;t.forEach(x=>T[x.id]=x.paras);
- q.filter(x=>x.active).forEach(x=>D.push([x.id,x.subject,x.topic,x.q,x.opts,x.expl,x.text_id,x.variant,x.algo,x.lvl]));for(const k in by)delete by[k];D.forEach(d=>by[d[0]]=d);for(const k in VIDEO)delete VIDEO[k];v.forEach(x=>VIDEO[x.subject+'/'+x.topic]=x.url)};
+ q.filter(x=>x.active).forEach(x=>D.push([x.id,x.subject,x.topic,x.q,x.opts,x.expl,x.text_id,x.variant,x.algo,x.lvl,x.help]));for(const k in by)delete by[k];D.forEach(d=>by[d[0]]=d);for(const k in VIDEO)delete VIDEO[k];v.forEach(x=>VIDEO[x.subject+'/'+x.topic]=x.url)};
 const boot=async()=>{const{data:{session}}=await sb.auth.getSession();if(!session){me=null;view=location.hash=='#setup'?'setup':'login';return draw()}
  try{const{data,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(error)throw error;me=data;
   if(!allowed(me)){view='closed';return draw()}await Promise.all([loadBase(),pull(true)]);
@@ -214,6 +214,29 @@ const VIEWS={
  empty:()=>shell('Заданий пока нет','<p>Администратор еще не загрузил базу.</p><button class="go" data-a="out">Выйти</button>'),
  fail:()=>shell('Нет связи','<p>Не удалось загрузить задания. Проверь интернет.</p><button class="go" data-a="retry">Попробовать снова</button>'),
  admin:()=>admView(),pledge:()=>pledge(),guide:()=>guide()};
+// ===== Не понял: объяснение с другой стороны и проверка на похожей задаче =====
+// st.hp[id]: ok true проверка решена, null пропущена, false ошибка; v номер следующей проверки, чтобы они чередовались
+const helpOf=c=>{const h=c.id&&by[c.id]&&by[c.id][10];if(h)return h;const al=algoOf(c);return al&&al.length?{al}:null};
+const hpOf=c=>c.id&&(st.hp||{})[c.id];
+const due2=h=>!!h&&(h.ok===null||h.ok===false&&h.t<day());
+const waits=id=>due2((st.hp||{})[id]);
+const holds=id=>{const h=(st.hp||{})[id];return!!h&&h.ok!==true};
+const REP=['Ответ неверный','Вопрос непонятный','Ошибка в тексте'];
+const helpHtml=(s,c)=>{const h=helpOf(c),p=hpOf(c),url=VIDEO[c.v];let o='';if(h){const n=s.hl||0,A=h.a||[null];
+ if(n)o+=`<div class="hlp"><b>${h.a?['Проще','Представь','По шагам'][n-1]:'По шагам'}</b>${h.a?`<p>${esc(h.a[n-1])}</p>`:`<ol>${h.al.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`}</div>`;
+ if(n<A.length)o+=`<button class="hb" data-a="hm">${n?'Все еще не понял':'Не понял'}</button>`;
+ else if(h.a&&!url)o+='<p class="note">Если все равно непонятно, запиши вопрос и спроси взрослого. Задание вернется.</p>';
+ if(h.t&&(due2(p)||s.ck!=null)){if(!s.co){s.ci=(p.v||0)%h.t.length;s.co=mix([0,1,2,3])}const d=s.ck!=null,t=h.t[s.ci];
+  o+=`<div class="hlp chk"><b>Проверь себя</b><p>${esc(t[0])}</p>${s.co.map(i=>`<button class="opt ${d?i==0?'ok':i==s.ck?'bad':'off':''}" data-a="ck" data-k="${i}" ${d?'disabled':''}>${esc(t[1][i])}<span>${d&&i==0?'Верно':d&&i==s.ck?'Неверно':''}</span></button>`).join('')}${d?`<p role="status">${s.ck==0?'Теперь понятно!':'Пока не вышло. Завтра дадим другую похожую задачу.'} ${esc(t[2])}</p>`:'<p class="note">Одна попытка. Если пропустишь, проверка вернется.</p>'}</div>`}}
+ if(c.id)o+=s.rp==2?'<p class="note" role="status">Спасибо, передали на проверку.</p>':s.rp==3?'<p class="note" role="status">Не отправилось. Проверь интернет и попробуй позже.</p>':s.rp==1?`<div class="tabs rp">${REP.map((x,i)=>`<button data-a="rep" data-k="${i}">${x}</button>`).join('')}</div>`:'<button class="lnk" data-a="rp">Сообщить об ошибке в задании</button>';
+ return o};
+const helpClick=async(a,k)=>{const s=st.ses,c=s&&s.queue[0];if(!c||!['good','learn','fixed'].includes(s.ph))return;const y=scrollY,again=()=>{draw();scrollTo(0,y)};
+ if(a=='hm'){const h=helpOf(c),p=hpOf(c);s.hl=Math.min((s.hl||0)+1,h.a?h.a.length:1);
+  // Проверку, решенную сегодня, повторное чтение объяснений не стирает
+  if(h.t&&s.ck==null&&!(p&&(p.ok!==true||p.t==day())))(st.hp||(st.hp={}))[c.id]={ok:null,t:day(),v:p?p.v||0:0};save();again()}
+ else if(a=='ck'){if(s.ck!=null)return;s.ck=+k;st.hp[c.id]={ok:s.ck==0,t:day(),v:s.ci+1};if(s.ck)mark(c.id,false);save();again()}
+ else if(a=='rp'){s.rp=1;again()}
+ else{const{error}=await sb.from('reports').insert({question_id:c.id,note:REP[+k]});s.rp=error?3:2;if(st.ses==s&&s.queue[0]==c&&view=='quiz')again()}};
 // ===== PDF для заучивания =====
 // Алгоритмы к формулам с трех сторон и к задачам экзамена, порядок как в F и G
 const FAL=[['Неизвестное слагаемое = сумма − известное слагаемое.','Если ищешь сумму, сложи.','Проверь: слагаемые вместе дают P.'],['Выпиши, что известно: S, v, t.','Выбери формулу: S = v · t, v = S : t, t = S : v.','Подставь числа и проверь единицы.'],['Площадь: S = a · b.','Неизвестная сторона = площадь : известная сторона.','Проверь: перемножь стороны.'],['Периметр: P = 2(a + b).','Если ищешь сторону, раздели P на 2 и вычти известную сторону.','Проверь: сложи все четыре стороны.'],['Часть = целое · p : 100.','Целое = часть : p · 100.','Процент = часть : целое · 100.'],['Гипотенуза: c² = a² + b².','Катет: a² = c² − b².','Извлеки корень из результата.'],['Формула: aₙ = a₁ + (n − 1)d.','Чтобы найти a₁, вычти (n − 1)d из aₙ.','Чтобы найти d, раздели aₙ − a₁ на n − 1.'],['Перепиши логарифм как степень: основание в степени c дает b.','Найди то, чего не хватает: степень, число или основание.','Проверь возведением в степень.'],['Объем: I = K · i.','Символов: K = I : i.','Бит на символ: i = I : K.']];
@@ -224,6 +247,7 @@ const pdfLibs=()=>libs||(libs=lib('pdfmake.min.js').then(()=>lib('pdf-fonts.js')
 const algoOf=c=>c.al||(c.g?FAL[c.g[0]]:null);
 const entry=(c,r)=>({q:c.q,a:c.o[0],e:c.e,al:algoOf(c),tag:c.tag,tx:c.tx,r});
 // Экзаменационное задание в тот же вид
+const seenEx=(E,i)=>!E.o||!!E.o[i]||E.A[i]!=null;
 const exEntry=(x,a)=>({q:x.k=='p'?x.rows.map((r,i)=>`${i+1}) ${r}`).join('\n'):x.q,a:right(x),e:x.e,al:x.al,tag:(EX.find(z=>z[0]==x.s)||[])[1]||'',tx:x.tx,cx:x.x?[x.x,x.pre,x.tb&&x.tb.map(r=>r.join('   ')).join('\n')].filter(Boolean):null,r:pts(x,a)==maxp(x)?'ok':a==null?'dk':'bad'});
 const pdfDoc=(name,src)=>{const list=JSON.parse(JSON.stringify(src)),G='#1b5e36',out=[],todo=list.filter(x=>x.r!='ok'),ok=list.filter(x=>x.r=='ok');let n=0;
  const part=(h,l)=>{if(!l.length)return;out.push({text:h,fontSize:15,bold:true,color:G,margin:[0,14,0,8]});let ctx=null;
@@ -236,13 +260,13 @@ const pdfDoc=(name,src)=>{const list=JSON.parse(JSON.stringify(src)),G='#1b5e36'
   footer:(p,c)=>({text:`ENT Malik, страница ${p} из ${c}`,alignment:'center',fontSize:8.5,color:'#5b6f60',margin:[0,16,0,0]}),
   content:[{text:name,fontSize:20,bold:true,color:G},{text:`${ru(iso(new Date))}. Заданий: ${list.length}, выучить: ${todo.length}. Закрой ответ рукой, вспомни его вслух и только потом проверь.`,color:'#5b6f60',margin:[0,4,0,0]},...out]}};
 const pdfBox=()=>`<div class="pdfb"><button class="go" data-a="pdf">Скачать PDF для заучивания</button><p id="pdfm" role="status">Вопросы, правильные ответы и алгоритмы решения. Сначала то, где ошибся.</p></div>`;
-const makePdf=async(b,past)=>{const m=document.getElementById(past?'pastm':'pdfm'),ex=view=='res',s=st.ses,lp=past&&lastPast(),list=past?(lp?lp.L.map(pastEntry).filter(Boolean):[]):ex?st.last.L.map((x,i)=>exEntry(x,st.last.A[i])):(s&&s.log)||[];
+const makePdf=async(b,past)=>{const m=document.getElementById(past?'pastm':'pdfm'),ex=view=='res',s=st.ses,lp=past&&lastPast(),list=past?(lp?lp.L.map(pastEntry).filter(Boolean):[]):ex?st.last.L.map((x,i)=>seenEx(st.last,i)&&exEntry(x,st.last.A[i])).filter(Boolean):(s&&s.log)||[];
  if(!list.length)return;b.disabled=true;m.textContent='Готовлю файл...';
  try{await pdfLibs();const name=past?'Тест за '+lp.label:ex?'Пробный ЕНТ: разбор':s.name=='day'?'Занятие дня':s.re?'Повтор теста':s.name=='f'?'Формула с трех сторон':s.name;
   const blob=await new Promise((ok,no)=>{try{pdfMake.createPdf(pdfDoc(name,list)).getBlob(ok)}catch(e){no(e)}});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ENT ${name.replace(/[^\p{L}\d. ]/gu,'')} ${iso(new Date)}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);m.textContent='Файл сохранен в загрузки.'}
  catch(e){m.textContent='Не получилось сделать файл. Проверь интернет и нажми еще раз.'}b.disabled=false};
-const STEPS=[['Составь план','На главной в блоке «План на неделю» выбери предметы на каждый день. Лучше два: один точный и один гуманитарный. Есть силы, ставь три. Загружен, оставь один.'],['Нажми «Начать сегодня»','По 10 вопросов на каждый предмет: сначала те, где ты ошибался, потом новые.'],['Отвечай сам','Правильный ответ загорится зеленым, неправильный красным. Под вопросом появится объяснение.'],['Не знаешь? Нажми «Не знаю»','Это честно. Правильный ответ загорится, прочитай его и запомни.'],['Ошибся? Выучи','Вопрос сразу повторится, потом вернется еще два раза и снова на следующий день.'],['Скачай PDF и выучи','После занятия там все вопросы, ответы и алгоритмы решения. Сначала то, где ошибся.'],['Завтра закрепи','Пройди «Вчерашний тест». В сложных задачах будут другие числа, поэтому учи способ решения, а не ответ.'],['Следи за темами','Красная: учи. Желтая: почти готово. Зеленая: усвоена. Нажми на тему, чтобы потренировать ее отдельно.'],['Раз в месяц сдай пробный ЕНТ','120 заданий на время, как на экзамене. Сразу после покажем баллы и разбор ошибок.']];
+const STEPS=[['Составь план','На главной в блоке «План на неделю» выбери предметы на каждый день. Лучше два: один точный и один гуманитарный. Есть силы, ставь три. Загружен, оставь один.'],['Нажми «Начать сегодня»','По 10 вопросов на каждый предмет: сначала те, где ты ошибался, потом новые.'],['Отвечай сам','Правильный ответ загорится зеленым, неправильный красным. Под вопросом появится объяснение.'],['Не знаешь? Нажми «Не знаю»','Это честно. Правильный ответ загорится, прочитай его и запомни.'],['Не понял? Нажми «Не понял»','Объясним проще, до трех раз по-разному. Потом реши похожую задачу и проверь себя.'],['Ошибся? Выучи','Вопрос сразу повторится, потом вернется еще два раза и снова на следующий день.'],['Скачай PDF и выучи','После занятия там все вопросы, ответы и алгоритмы решения. Сначала то, где ошибся.'],['Завтра закрепи','Пройди «Вчерашний тест». В сложных задачах будут другие числа, поэтому учи способ решения, а не ответ.'],['Следи за темами','Красная: учи. Желтая: почти готово. Зеленая: усвоена. Нажми на тему, чтобы потренировать ее отдельно.'],['Раз в месяц сдай пробный ЕНТ','120 заданий на время, как на экзамене. Сразу после покажем баллы и разбор ошибок.']];
 const steps=()=>`<ol class="steps">${STEPS.map(x=>`<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>`;
 const pledge=()=>`<section class="hero gate wide">${hills}<div class="w"><div class="msg form"><h1>Не списывай и не обманывай себя</h1><p>Лучше честно проходи и учи. Угаданный ответ на экзамене не поможет, а выученный поможет.</p><button class="go" data-a="honest">Начну честно</button><details ${st.gd?'':'open'}><summary>Как заниматься: ${STEPS.length} шагов</summary>${steps()}</details></div></div></section>`;
 const guide=()=>`<div class="quiz"><div class="top"><button data-a="home2">Назад</button></div><h1>Как заниматься</h1>${steps()}<button class="go" data-a="home2">Понятно</button></div>`;
@@ -265,7 +289,7 @@ const cmpPast=s=>{if(s.re==null||!st.past||!st.past[s.re])return'';const p=st.pa
 const userbar=()=>{const t=(st.days||{})[day()]||[0,0];return`<div class="w ub"><span>${esc(me.name)}${t[0]?`. Сегодня ответов: ${t[0]}, верных ${t[1]}`:''}</span>${me.role=='admin'?'<button data-a="admin">Ученики</button>':`<span class="tag">Доступ до ${ru(me.access_until)}</span>`}<button data-a="guide">Как заниматься</button><button data-a="out">Выйти</button></div>`};
 const count=(ok,dk)=>{const d=st.days||(st.days={}),k=day(),r=d[k]||(d[k]=[0,0]);r[0]++;if(ok)r[1]++;if(dk)r[2]=(r[2]||0)+1;for(const x in d)if(x<k-90)delete d[x]};
 
-const loadAdm=async()=>{const[a,b]=await Promise.all([sb.from('profiles').select('*').order('created_at'),sb.from('progress').select('user_id,updated_at,q:state->q,hist:state->hist,days:state->days')]);if(a.error||b.error)throw a.error||b.error;adm={L:a.data,P:Object.fromEntries(b.data.map(x=>[x.user_id,x])),open:null,del:null,made:null,pw:null}};
+const loadAdm=async()=>{const[a,b,c]=await Promise.all([sb.from('profiles').select('*').order('created_at'),sb.from('progress').select('user_id,updated_at,q:state->q,hist:state->hist,days:state->days,hp:state->hp'),sb.from('reports').select('*').order('created_at')]);if(a.error||b.error)throw a.error||b.error;adm={R:(c.data||[]).filter(x=>!x.done),L:a.data,P:Object.fromEntries(b.data.map(x=>[x.user_id,x])),open:null,del:null,made:null,pw:null}};
 const share=(q,l)=>l.length?Math.round(l.reduce((n,d)=>n+Math.min((q[d[0]]||{s:0}).s,2)/2,0)/l.length*100):0;
 const newPass=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint32Array(10));return[...r].map(x=>a[x%a.length]).join('')};
 const admRow=p=>{const s=adm.P[p.id]||{},q=s.q||{},dd=s.days||{},t=day(),n=p.access_until?leftDays(p.access_until):-1,wk=Object.entries(dd).filter(([k])=>k>t-7).reduce((a,[,v])=>a+v[0],0),h=s.hist||[],act=n>=0,op=adm.open==p.id;
@@ -274,14 +298,16 @@ return`<article class="stu"><div class="sh"><div><b>${esc(p.name)}</b><span clas
 <div class="tabs"><button data-a="ext" data-k="${p.id}:1">+1 месяц</button><button data-a="ext" data-k="${p.id}:3">+3 месяца</button>${act?`<button data-a="shut" data-k="${p.id}">Закрыть доступ</button>`:''}<button data-a="more" data-k="${p.id}" aria-expanded="${op}">${op?'Свернуть':'Подробнее'}</button></div>
 ${op?`<div class="det">${Object.keys(S).map(k=>{const v=share(q,D.filter(d=>d[1]==k));return`<div class="rb"><span>${S[k]}</span><b>${v}%</b><div class="bar"><i style="width:${v}%"></i></div></div>`}).join('')}
 <p><b>Слабые темы:</b> ${esc(Object.keys(S).flatMap(k=>[...new Set(D.filter(d=>d[1]==k).map(d=>d[2]))].filter(z=>{const l=D.filter(d=>d[1]==k&&d[2]==z);return l.some(d=>q[d[0]])&&share(q,l)<40}).map(z=>S[k]+', '+z)).join('; ')||'пока нет данных')}</p>
+<p><b>Не понял и еще не прошел проверку:</b> ${esc([...new Set(Object.entries(s.hp||{}).filter(([i,v])=>by[i]&&v.ok!==true).map(([i])=>S[by[i][1]]+', '+by[i][2]))].join('; ')||'нет')}</p>
 <p><b>Нажал «Не знаю» за 7 дней:</b> ${Object.entries(dd).filter(([k])=>k>t-7).reduce((a,[,v])=>a+(v[2]||0),0)}</p>
 <p><b>Пробные ЕНТ:</b> ${h.length?h.map(z=>`${ru(new Date(z.d*864e5).toISOString())}: ${+z.tot} из 140`).join('; '):'не сдавал'}</p>
 <div class="days" role="img" aria-label="Ответы за 14 дней">${Array.from({length:14},(_,i)=>{const v=(dd[t-13+i]||[0])[0];return`<i title="${v}" style="height:${Math.min(100,v*1.5)+3}%"></i>`}).join('')}</div><p class="note" style="margin-top:4px">Ответы по дням за две недели</p>
 <div class="tabs"><button data-a="npw" data-k="${p.id}">Новый пароль</button><button data-a="del" data-k="${p.id}">Удалить ученика</button></div>
 ${adm.del==p.id?`<div class="need">Удалить ученика и весь его прогресс? Вернуть будет нельзя.<div class="tabs" style="margin:12px 0 0"><button data-a="delyes" data-k="${p.id}">Да, удалить</button><button data-a="delno">Отмена</button></div></div>`:''}</div>`:''}</article>`};
+const repBox=()=>{const g={};adm.R.forEach(x=>(g[x.question_id]||(g[x.question_id]=[])).push(x.note));const k=Object.keys(g);return k.length?`<section class="stu"><h2>Жалобы на задания: ${k.length}</h2>${k.map(i=>{const d=by[i];return`<div class="det"><p class="tag">${esc(i)}${d?', '+esc(S[d[1]]+', '+d[2]):', скрыто'}. ${esc([...new Set(g[i])].join(', '))}, всего ${g[i].length}</p>${d?`<p><b>${esc(d[3])}</b></p><p>Ответ на сайте: ${esc(d[4][0])}</p>`:''}<div class="tabs"><button data-a="repok" data-k="${esc(i)}">Все верно, закрыть</button>${d?`<button data-a="rephide" data-k="${esc(i)}">Скрыть задание</button>`:''}</div></div>`}).join('')}</section>`:''};
 const admView=()=>{const L=adm.L.filter(p=>p.role!='admin'),on=L.filter(p=>allowed(p)).length;return`<div class="w adm"><div class="top"><button data-a="${D.length?'home2':'out'}">${D.length?'К тренажеру':'Выйти'}</button></div><h1>Ученики</h1><p style="margin:10px 0 22px">Всего ${L.length}, доступ открыт у ${on}.</p>${err()}
 ${adm.made?`<div class="need">Передайте ученику. Пароль показан один раз.<pre id="cred">${esc(adm.made)}</pre><button data-a="copy">Скопировать</button></div>`:''}
-<div class="ag"><div>${L.map(admRow).join('')||'<p class="txt">Учеников пока нет. Добавьте первого.</p>'}</div>
+<div class="ag"><div>${repBox()}${L.map(admRow).join('')||'<p class="txt">Учеников пока нет. Добавьте первого.</p>'}</div>
 <aside><form class="msg form" data-f="add"><h2>Новый ученик</h2>${fld('an','Имя','autocomplete="off" required')}${fld('ap','Номер телефона','type="tel" autocomplete="off" required')}${fld('aw','Пароль',`autocomplete="off" minlength="8" value="${newPass()}" required`)}<label for="am">Доступ</label><select id="am"><option value="1">1 месяц</option><option value="3" selected>3 месяца</option><option value="6">6 месяцев</option><option value="12">12 месяцев</option></select><button class="go">Добавить и открыть доступ</button></form>
 <form class="msg form" data-f="vid"><h2>Видео к теме</h2><label for="vt">Тема</label><select id="vt">${Object.keys(S).map(k=>`<optgroup label="${S[k]}">${[...new Set(D.filter(d=>d[1]==k).map(d=>d[2]))].map(z=>`<option value="${esc(k+'/'+z)}">${esc(z)}${VIDEO[k+'/'+z]?' (есть видео)':''}</option>`).join('')}</optgroup>`).join('')}</select>${fld('vu','Ссылка YouTube','type="url" placeholder="https://youtu.be/..."')}<button class="go">Сохранить</button><p class="note">Пустая ссылка убирает видео.</p></form>
 <form class="msg form" data-f="imp"><h2>База заданий</h2><p>Сейчас в базе: ${D.length}.</p><label for="fi">Файл с заданиями (.json)</label><input id="fi" type="file" accept=".json,application/json" required><button class="go">Загрузить</button><p class="note">Новые задания добавятся, а с тем же номером обновятся.</p></form></aside></div></div>`};
@@ -302,6 +328,8 @@ const cloudClick=async(a,k,b)=>{
  else if(a=='more'){adm.open=adm.open==k?null:k;adm.del=null;draw()}
  else if(a=='del'){adm.del=k;draw()}else if(a=='delno'){adm.del=null;draw()}
  else if(a=='delyes')act(async()=>{await call({action:'delete',id:k});adm.L=adm.L.filter(p=>p.id!=k);adm.open=adm.del=null});
+ else if(a=='repok'||a=='rephide')act(async()=>{if(a=='rephide'){const{data,error}=await sb.from('questions').update({active:false}).eq('id',k).select();if(error||!data.length)throw Error('Не удалось скрыть задание')}
+  const{error}=await sb.from('reports').update({done:true}).eq('question_id',k).select();if(error)throw Error('Не удалось закрыть жалобу');if(a=='rephide')await loadBase();adm.R=adm.R.filter(x=>x.question_id!=k)});
  else if(a=='npw')act(async()=>{const w=newPass();await call({action:'password',id:k,password:w});adm.made=cred(adm.L.find(p=>p.id==k).phone,w);scrollTo(0,0)});
  else if(a=='copy')navigator.clipboard.writeText(adm.made).catch(()=>{})};
 app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.dataset.f,v=i=>document.getElementById(i).value,btn=e.target.querySelector('.go');btn.disabled=true;msg='';
@@ -326,10 +354,11 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.d
  else if(a=='tab'){st.tab=k;save();draw()}
  else if(a=='ans')answer(+k);else if(a=='next')next();
  else if(a=='pause'){view='home';draw();scrollTo(0,0)}
- else if(['out','retry','pdf','pastpdf','past','honest','guide','admin','ext','shut','more','del','delno','delyes','npw','copy'].includes(a))cloudClick(a,k,b);
+ else if(['out','retry','pdf','pastpdf','past','honest','guide','admin','ext','shut','more','del','delno','delyes','npw','copy','repok','rephide'].includes(a))cloudClick(a,k,b);
+ else if(['hm','ck','rp','rep'].includes(a))helpClick(a,k);
  else if(a!='home')exClick(a,k);
  else{st.ses=null;view='home';save();draw();scrollTo(0,0)}});
-addEventListener('keydown',e=>{if(view!='quiz'&&view!='exam')return;const o=app.querySelectorAll('.opt:enabled');if(o[e.key-1])o[e.key-1].click()});
+addEventListener('keydown',e=>{if(view!='quiz'&&view!='exam')return;const o=app.querySelectorAll('.opt[data-a=ans]:enabled,.opt[data-a=ex]:enabled');if(o[e.key-1])o[e.key-1].click()});
 // Отдых для глаз раз в 20 минут
 const R=document.getElementById('rest');setInterval(()=>{if((view=='quiz'||view=='exam')&&!document.hidden){R.innerHTML='<div class="rest" role="status"><span>Дай глазам отдохнуть: посмотри вдаль 20 секунд.</span><button>Готово</button></div>';R.querySelector('button').onclick=()=>R.innerHTML=''}},12e5);
 draw();boot();
