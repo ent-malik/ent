@@ -26,10 +26,17 @@ const F=[
 {n:'Прогрессия: aₙ = a₁ + (n − 1)d',mk:()=>{const a=rnd(2,15),d=rnd(2,9),n=rnd(5,12),z=a+(n-1)*d;return[[`a₁ = ${a}, d = ${d}. Найди член номер ${n}.`,z,`Шагов на один меньше номера: ${a} + ${n-1} · ${d} = ${z}.`,[a+n*d]],[`Член номер ${n} равен ${z}, d = ${d}. Найди a₁.`,a,`a₁ = ${z} − ${n-1} · ${d} = ${a}.`,[Math.abs(z-n*d)]],[`a₁ = ${a}, член номер ${n} равен ${z}. Найди d.`,d,`Разность делим на число шагов: (${z} − ${a}) : ${n-1} = ${d}.`,[z-a]]]}},
 {n:'Логарифм: logₐb = c, то есть aᶜ = b',mk:()=>{const a=rnd(2,5),c=rnd(2,a==2?6:a==3?4:3),b=a**c;return[[`Логарифм числа ${b} по основанию ${a}. Чему он равен?`,c,`${a} в степени ${c} равно ${b}, значит логарифм равен ${c}.`,[b/a]],[`Логарифм числа b по основанию ${a} равен ${c}. Найди b.`,b,`b = ${a} в степени ${c} = ${b}.`,[a*c,a+c]],[`Логарифм числа ${b} по основанию a равен ${c}. Найди a.`,a,`Ищем число, которое в степени ${c} дает ${b}. Это ${a}.`,[b/a]]]}},
 {n:'Объем текста: I = K · i',mk:()=>{const k=rnd(3,20)*10,i=[4,5,6,8,16][rnd(0,4)],s=k*i;return[[`В тексте ${k} символов, каждый занимает ${i} бит. Найди объем I в битах.`,s,`I = K · i = ${k} · ${i} = ${s} бит.`,[k+i,s*8]],[`Объем текста ${s} бит, символ занимает ${i} бит. Сколько символов K?`,k,`K = I : i = ${s} : ${i} = ${k}.`,[s-i]],[`Объем текста ${s} бит, в нем ${k} символов. Сколько бит на символ?`,i,`i = I : K = ${s} : ${k} = ${i} бит.`,[s-k]]]}}];
-const gen=(f,k)=>{const[q,a,e,w]=F[f].mk()[k],o=[a];for(const x of[...w,...mix([a+1,a-1,a+2,a+10,a-2,a+5,a+3])])if(x>0&&Number.isInteger(x)&&!o.includes(x)&&o.length<4)o.push(x);return{g:[f,k],q,o,e,tag:F[f].n}};
+// Сколько вариантов меньше верного, решает случай: место среди чисел не подсказывает ответ
+const near=(a,w,ok)=>{const s=a>=1000?100:a>=200?10:1,z=[1,2,3,4,5,10].map(x=>x*s),f=l=>[...new Set(l)].filter(x=>Number.isInteger(x)&&x!=a&&ok(x)),lo=f([...w.filter(x=>x<a),...mix(z.map(x=>a-x))]),hi=f([...w.filter(x=>x>a),...mix(z.map(x=>a+x))]),r=Math.max(3-hi.length,Math.min(rnd(0,3),lo.length));return[a,...lo.slice(0,r),...hi.slice(0,3-r)]};
+const gen=(f,k)=>{const[q,a,e,w]=F[f].mk()[k],o=near(a,w,x=>x>0);return{g:[f,k],q,o,e,tag:F[f].n}};
 const hard=d=>d[9]=='B'||d[9]=='C';
 // Вопрос: первая строка текст, дальше программа или таблица
-const qh=q=>{const i=q.indexOf('\n');return i<0?`<p class="q">${esc(q)}</p>`:`<p class="q">${esc(q.slice(0,i))}</p><pre class="code">${esc(q.slice(i+1))}</pre>`};
+const qh=q=>{const i=q.indexOf('\n');return i<0?`<p class="q">${esc(q)}</p>`:`<p class="q">${esc(q.slice(0,i))}</p>${extra(q.slice(i+1))}`};
+// #bar шаг;единица;имя=число и #tab ячейки через |, строки через ;
+const extra=t=>{if(t.startsWith('#tab '))return`<div class="scroll txt"><table>${t.slice(5).split(';').map((r,i)=>`<tr>${r.split('|').map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>`;
+ if(!t.startsWith('#bar '))return`<pre class="code">${esc(t)}</pre>`;const[s,u,...d]=t.slice(5).split(';'),v=d.map(x=>x.split('=')),n=Math.ceil(Math.max(...v.map(x=>+x[1]))/s),k=Array.from({length:n+1},(_,i)=>i);
+ return`<div class="txt dia"><p class="tag">По шкале: ${esc(u)}</p>${v.map(x=>`<div class="dr"><span>${esc(x[0])}</span><div>${k.map(i=>`<u style="left:${i/n*100}%"></u>`).join('')}<i style="width:${x[1]/s/n*100}%"></i></div></div>`).join('')}<div class="dr ax"><span></span><div>${k.map(i=>`<b style="left:${i/n*100}%">${i*s}</b>`).join('')}</div></div></div>`};
+const plain=t=>t.startsWith('#bar ')?t.split(';').slice(2).map(x=>x.replace('=',': ')).join('\n'):t.startsWith('#tab ')?t.slice(5).split(';').map(r=>r.split('|').join('   ')).join('\n'):t;
 const card=id=>{const d=by[id];return{id,q:d[3],o:d[4],e:d[5],tx:d[6],al:d[8]?d[8].split('\n'):null,tag:S[d[1]]+', '+d[2]+(hard(d)?', уровень '+d[9]:''),v:d[1]+'/'+d[2]}};
 
 // Чтение: варианты 2-7 и 14-19 для занятий, остальные закрыты до экзамена
@@ -76,7 +83,7 @@ ${shown?'':'<button class="dk" data-a="ans" data-k="-1">Не знаю</button>'}
 clearInterval(tick);if(s.ph=='learn'){const b=document.getElementById('nx'),f=()=>{const n=Math.ceil((lock-Date.now())/1000);b.disabled=n>0;b.textContent=n>0?`Читай и запоминай: ${n}`:'Запомнил, ответить снова';if(n<=0)clearInterval(tick)};f();tick=setInterval(f,250)}
 if(shown)document.getElementById('nx').scrollIntoView({block:'nearest'});else scrollTo(0,0)};
 // ===== Пробный ЕНТ раз в месяц =====
-const nums=(a,w,neg)=>{const o=[a];for(const x of[...w,...mix([a+1,a-1,a+2,a-2,a+3,a+5,a+10])])if((neg||x>=0)&&Number.isInteger(x)&&!o.includes(x)&&o.length<4)o.push(x);return o};
+const nums=(a,w,neg)=>near(a,w,x=>neg||x>=0);
 const one=(q,a,e,w=[],neg)=>({q,o:nums(a,w,neg),c:0,e});
 // Задачи посложнее: темы, которых мало в базе
 const G=[
@@ -119,13 +126,13 @@ const seen=id=>st.q[id]&&day()-(st.q[id].l??day())<=31;
 const take=(list,n)=>[...mix(list.filter(d=>seen(d[0]))),...mix(list.filter(d=>st.q[d[0]]&&!seen(d[0]))),...mix(list.filter(d=>!st.q[d[0]]))].slice(0,n);
 const crd=d=>({q:d[3],o:d[4],c:0,e:d[5],id:d[0],tx:d[6],al:d[8]?d[8].split('\n'):null,old:!!st.q[d[0]]});
 const build=()=>{const of=s=>D.filter(d=>d[1]==s),L=[],add=(s,k,x)=>L.push({s,k,...x,ord:mix(x.o.map((_,i)=>i))});
- take(of('H'),20).forEach(d=>add('H',1,crd(d)));const rv=[...new Set(D.map(d=>d[7]).filter(Boolean))].map(v=>D.filter(d=>d[7]==v)),last=v=>Math.max(...v.map(d=>(st.q[d[0]]||{l:-1}).l??0));rv.sort((a,b)=>last(a)-last(b)||free(a[0][7])-free(b[0][7]))[0].forEach(d=>add('R',1,crd(d)));take(of('L'),10).forEach(d=>add('L',1,crd(d)));
+ take(of('H'),20).forEach(d=>add('H',1,crd(d)));const rv=[...new Set(D.map(d=>d[7]).filter(Boolean))].map(v=>D.filter(d=>d[7]==v)),last=v=>Math.max(...v.map(d=>(st.q[d[0]]||{l:-1}).l??0));rv.sort((a,b)=>last(a)-last(b)||free(a[0][7])-free(b[0][7]))[0].forEach(d=>add('R',1,crd(d)));take(of('L').filter(d=>!/^L\d/.test(d[0])),10).forEach(d=>add('L',1,crd(d)));
  [...take(of('M').filter(d=>!hard(d)),13),...take(of('M').filter(hard),8)].forEach(d=>add('M',1,crd(d)));mix(G).slice(0,4).forEach(f=>add('M',1,{...f(),al:GAL[G.indexOf(f)]}));
  const ctx=(s,C)=>{const c=C[rnd(0,C.length-1)]();c.q.forEach(x=>add(s,'c',{...x,x:c.x,tb:c.tb,pre:c.pre}))};ctx('M',MC);
  const pair=(s,a,b,o)=>add(s,'p',{q:'Установи соответствие: выбери ответ для каждой строки.',rows:[a[0],b[0]],o,c:[0,1],e:a[1]+' '+b[1]});
  const fs=mix(F.map((_,i)=>i).slice(0,8));for(let i=0;i<5;i++){let a,b;do{a=gen(fs[i],rnd(0,2));b=gen(fs[(i+3)%8],rnd(0,2))}while(a.o[0]==b.o[0]);const o=[a.o[0],b.o[0]];for(const v of[...a.o.slice(1),...b.o.slice(1)])if(!o.includes(v)&&(o.length==2||o.length==3))o.push(v);pair('M',[a.q,a.e],[b.q,b.e],o)}
  mix(MM).slice(0,5).forEach(f=>add('M','m',multi(f())));
- const I=[...take(of('I').filter(d=>!hard(d)),15),...take(of('I').filter(hard),10)];I.forEach(d=>add('I',1,crd(d)));ctx('I',IC);
+ const I=[...take(of('I').filter(d=>!hard(d)&&d[4].length>2),15),...take(of('I').filter(hard),10)];I.forEach(d=>add('I',1,crd(d)));ctx('I',IC);
  const used=new Set(I),term=take(of('I').filter(d=>/^I\d/.test(d[0])&&!used.has(d)),60);for(let i=0;i<5;i++){const a=term.shift(),j=term.findIndex(d=>d[2]!=a[2]),b=term.splice(j,1)[0],o=[a[4][0],b[4][0]];const x=a[4].slice(1).find(v=>!o.includes(v));o.push(x);o.push(b[4].slice(1).find(v=>!o.includes(v)));pair('I',[a[3],a[4][0]+': '+a[5]],[b[3],b[4][0]+': '+b[5]],o)}
  mix(IM).slice(0,5).forEach(f=>add('I','m',multi(f())));return L};
 const pts=(x,a)=>{if(a==null)return 0;if(x.k=='p')return(a[0]===0)+(a[1]===1);if(x.k!='m')return a===0?1:0;const r=a.filter(i=>x.c.includes(i)).length,w=a.length-r,m=x.c.length-r;return!r||w>1||m>1?0:w||m?1:2};
@@ -163,7 +170,7 @@ ${EX.map(e=>`<div class="rb"><span>${e[1]}</span><b>${r.by[e[0]]} из ${e[2]}</
 ${r.on?`<p class="need">Из пройденного за это время помнишь ${Math.round(r.ok/r.on*100)}%: ${r.ok} из ${r.on} карточек.</p>`:''}
 ${h.length>1?`<h2>Все экзамены</h2><p style="margin-bottom:22px">${h.map(z=>z.tot).join(', ')} баллов</p>`:''}
 ${un?`<p class="need">Не открыл вопросов: ${un}. Баллов за них нет, но ошибками мы их не считаем. Ответы не показываем, чтобы вопросы остались новыми. В следующий раз следи за временем.</p>`:''}${pdfBox()}<p class="note" style="margin:0 0 18px">Часть заданий ты уже проходил, поэтому на настоящем ЕНТ балл может быть ниже.</p><h2>Разбор ошибок: ${er.length}</h2><p class="note" style="margin:0 0 14px">Ошибки по карточкам вернутся завтра в план на день.</p>
-${er.map(([x,a])=>`<details class="txt"><summary>${esc((x.k=='p'?x.rows.join(' / '):x.q).split('\n')[0])}</summary>${x.k!='p'&&x.q.includes('\n')?`<pre class="code">${esc(x.q.slice(x.q.indexOf('\n')+1))}</pre>`:''}${x.x?`<p>${esc(x.x)}</p>`:''}${x.pre?`<pre>${esc(x.pre)}</pre>`:''}<p>Твой ответ: ${esc(say(x,a))}</p><p><b>Правильно: ${esc(right(x))}</b></p><p>${esc(x.e)}</p></details>`).join('')}<button class="go" data-a="home2">К темам</button></div>`};
+${er.map(([x,a])=>`<details class="txt"><summary>${esc((x.k=='p'?x.rows.join(' / '):x.q).split('\n')[0])}</summary>${x.k!='p'&&x.q.includes('\n')?extra(x.q.slice(x.q.indexOf('\n')+1)):''}${x.x?`<p>${esc(x.x)}</p>`:''}${x.pre?`<pre>${esc(x.pre)}</pre>`:''}<p>Твой ответ: ${esc(say(x,a))}</p><p><b>Правильно: ${esc(right(x))}</b></p><p>${esc(x.e)}</p></details>`).join('')}<button class="go" data-a="home2">К темам</button></div>`};
 const evalc=s=>{const t=s.replace(/,/g,'.').match(/\d+\.?\d*|[()+−×÷√]/g)||[];let i=0;const A=()=>{let v=B();while(t[i]=='+'||t[i]=='−')v=t[i++]=='+'?v+B():v-B();return v},B=()=>{let v=C();while(t[i]=='×'||t[i]=='÷')v=t[i++]=='×'?v*C():v/C();return v},C=()=>{const x=t[i++];if(x=='−')return-C();if(x=='√')return Math.sqrt(C());if(x=='('){const v=A();if(t[i++]!=')')throw 0;return v}if(!/^\d/.test(x||''))throw 0;return+x};const v=A();if(i<t.length||!isFinite(v))throw 0;return String(+v.toFixed(8)).replace('.',',').replace('-','−')};
 const exClick=(a,k)=>{
  if(a=='exintro'){view='intro';draw();scrollTo(0,0)}else if(a=='hrs'){hrs=+k;draw()}
@@ -252,7 +259,7 @@ const exEntry=(x,a)=>({q:x.k=='p'?x.rows.map((r,i)=>`${i+1}) ${r}`).join('\n'):x
 const pdfDoc=(name,src)=>{const list=JSON.parse(JSON.stringify(src)),G='#1b5e36',out=[],todo=list.filter(x=>x.r!='ok'),ok=list.filter(x=>x.r=='ok');let n=0;
  const part=(h,l)=>{if(!l.length)return;out.push({text:h,fontSize:15,bold:true,color:G,margin:[0,14,0,8]});let ctx=null;
   l.forEach(x=>{const k=x.tx!=null?'t'+x.tx:x.cx?x.cx.join('|'):null;if(k&&k!=ctx)out.push({table:{widths:['*'],body:[[{stack:(x.tx!=null?T[x.tx]||[]:x.cx).map(t=>({text:t,margin:[0,0,0,4],preserveLeadingSpaces:true})),fillColor:'#eef6ec',margin:[6,6,6,2]}]]},layout:'noBorders',margin:[0,4,0,8]});ctx=k;
-   out.push({unbreakable:true,margin:[0,0,0,12],stack:[{text:x.tag,fontSize:8.5,color:'#5b6f60'},{text:`${++n}. ${x.q.split('\n')[0]}`,bold:true,margin:[0,1,0,4]},...(x.q.includes('\n')?[{text:x.q.slice(x.q.indexOf('\n')+1),font:x.q.startsWith('1) ')?'DejaVu':'Mono',fontSize:9.5,preserveLeadingSpaces:true,margin:[8,0,0,6]}]:[]),
+   out.push({unbreakable:true,margin:[0,0,0,12],stack:[{text:x.tag,fontSize:8.5,color:'#5b6f60'},{text:`${++n}. ${x.q.split('\n')[0]}`,bold:true,margin:[0,1,0,4]},...(x.q.includes('\n')?[{text:plain(x.q.slice(x.q.indexOf('\n')+1)),font:x.q.startsWith('1) ')||x.q.includes('\n#')?'DejaVu':'Mono',fontSize:9.5,preserveLeadingSpaces:true,margin:[8,0,0,6]}]:[]),
     {table:{widths:['*'],body:[[{text:'Ответ: '+x.a,bold:true,color:'#0b3d1f',fillColor:'#c9f2d5',margin:[6,4,6,4]}]]},layout:'noBorders'},
     ...(x.al?[{text:'Алгоритм решения',bold:true,fontSize:10,color:G,margin:[0,6,0,2]},{ol:x.al,margin:[4,0,0,0]},{text:'Этот пример: '+x.e,margin:[0,4,0,0]}]:x.e?[{text:x.e,margin:[0,4,0,0]}]:[])]})})};
  part('Сначала выучи это: ошибки и «Не знаю»',todo);part(todo.length?'Повтори: здесь ответил верно':'Повтори: все верно с первого раза',ok);
@@ -282,7 +289,7 @@ const remember=(c,r)=>{const P=st.past||(st.past={}),k=day(),d=P[k]||(P[k]={L:[]
 const lastPast=()=>{const P=st.past||{},k=Object.keys(P).map(Number).filter(x=>x<day()&&P[x].L.some(y=>y.g||by[y.id])).sort((a,b)=>b-a)[0];if(k==null)return null;const L=P[k].L.filter(y=>y.g||by[y.id]);return{k,L,again:P[k].again,label:ru(new Date(k*864e5).toISOString()),yest:k==day()-1}};
 const pastEntry=x=>x.g?{q:x.q,a:x.a,e:x.e,al:FAL[x.g[0]],tag:F[x.g[0]].n,r:x.r}:entry(card(x.id),x.r);
 const pastCard=()=>{const p=lastPast();if(!p)return'';const ok=p.L.filter(x=>x.r=='ok').length,n=p.L.length;return`<section class="sec past"><div class="w exw"><div><h2>${p.yest?'Вчерашний тест':'Тест за '+p.label}</h2><p>Вопросов: ${n}, с первого раза верно ${ok}.${p.again?` После заучивания: ${p.again.ok} из ${p.again.n}.`:' Выучи по PDF и проверь себя еще раз.'}</p><p id="pastm" role="status"></p></div><div class="tabs" style="margin:0"><button class="alt" data-a="pastpdf">PDF</button><button class="go" data-a="past">${p.again?'Пройти еще раз':'Пройти снова'}</button></div></div></section>`};
-const twin=id=>{const d=by[id];if(!hard(d))return id;const l=D.filter(x=>x[0]!=id&&x[1]==d[1]&&x[2]==d[2]&&x[8]==d[8]);return l.length?mix(l)[0][0]:id};
+const twin=id=>{const d=by[id];if(!hard(d)||/^LX/.test(id))return id;const l=D.filter(x=>x[0]!=id&&x[1]==d[1]&&x[2]==d[2]&&x[8]==d[8]);return l.length?mix(l)[0][0]:id};
 const startPast=()=>{const p=lastPast();if(!p)return;const rd=p.L.filter(x=>x.id&&by[x.id][1]=='R').sort((a,b)=>a.id<b.id?-1:1),o=mix(p.L.filter(x=>!rd.includes(x)));view='quiz';start([...o,...rd].map(x=>x.g?gen(...x.g):card(twin(x.id))),'past');st.ses.re=p.k;save()};
 const endPast=s=>{if(s.re==null||s.fin||!st.past||!st.past[s.re])return;s.fin=1;st.past[s.re].again={ok:s.log.filter(x=>x.r=='ok').length,n:s.log.length};save()};
 const cmpPast=s=>{if(s.re==null||!st.past||!st.past[s.re])return'';const p=st.past[s.re],a=p.L.filter(x=>x.r=='ok').length,b=s.log.filter(x=>x.r=='ok').length;return`<p class="need">Было верно ${a} из ${p.L.length}, стало ${b} из ${s.log.length}. ${b==s.log.length?'Выучено!':b>a?'Заучивание помогло.':'Повтори по PDF и попробуй снова.'}</p>`};
