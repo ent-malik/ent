@@ -207,7 +207,7 @@ const boot=async()=>{const{data:{session}}=await sb.auth.getSession();if(!sessio
  try{const{data,error}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(error)throw error;me=data;
   if(!allowed(me)){view='closed';return draw()}await Promise.all([loadBase(),pull(true)]);
   if(!D.length){view=me.role=='admin'?'admin':'empty';if(view=='admin')await loadAdm();return draw()}
-  after=st.ses&&st.ses.queue.length&&st.ses.ph!='ask'?'quiz':'home';view=st.ex?'exam':justIn||st.pl!=day()?'pledge':after;if(justIn)st.gd=0;justIn=false;draw()}
+  after=st.ses&&st.ses.queue.length&&st.ses.ph!='ask'?'quiz':'home';view=st.ex?'exam':justIn||st.pl!=day()?'pledge':after;if(st.en==null){st.en=st.first??day();dirty=true}if(justIn)st.gd=0;justIn=false;draw()}
  catch(e){view='fail';draw()}};
 const shell=(h,b)=>`<section class="hero gate">${hills}<div class="w"><div class="msg form"><h1>${h}</h1>${b}</div></div></section>`;
 const err=()=>msg?`<p class="err" role="alert">${esc(msg)}</p>`:'';
@@ -313,8 +313,8 @@ const les=k=>(st.les||{})[k];
 const going=()=>st.ses&&st.ses.queue.length&&st.ses.ld!=null?st.ses.ld:null;
 // Следующий урок: пропущенный на этой неделе, сегодняшний, потом ближайший
 const nextDay=()=>{const m=monday(),t=day();for(let i=0;i<7;i++)if(subj(i).length&&!les(m+i)&&(m+i>=t||m+i>=(st.first??t)))return m+i;return null};
-const startLes=k=>{const i=k-monday();if(i<0||i>6)return;const p=subj(i);if(!p.length)return;view='quiz';start(p.flatMap(s=>lessonOf(s,size())).map(card),'day');st.ses.ld=k;save()};
-const endLes=s=>{if(s.ld==null||s.lf)return;s.lf=1;(st.les||(st.les={}))[s.ld]={ok:s.log?s.log.filter(x=>x.r=='ok').length:0,n:s.log?s.log.length:s.total,d:day()};save()};
+const startLes=k=>{const i=k-monday();if(i<0||i>6)return;const p=subj(i);if(!p.length)return;view='quiz';start(p.flatMap(s=>lessonOf(s,size())).map(card),'day');st.ses.ld=k;st.ses.sb=p;st.ses.sz=size();save()};
+const endLes=s=>{if(s.ld==null||s.lf)return;s.lf=1;(st.les||(st.les={}))[s.ld]={ok:s.log?s.log.filter(x=>x.r=='ok').length:0,n:s.log?s.log.length:s.total,d:day(),s:s.sb||[],z:s.sz||20};save()};
 const lesBtn=k=>{const t=day(),x=les(k),g=going();if(x)return`<span class="dn">Пройден: ${x.ok} из ${x.n}</span>`;if(g==k)return`<button class="go" data-a="resume">Продолжить</button>`;
  return`<button class="${k==t?'go':'alt'}" data-a="les" data-k="${k}" ${g!=null?'disabled':''}>${k==t?'Начать урок':k<t?'Догнать урок':'Пройти заранее'}</button>`};
 // ===== Счетчик до ЕНТ, прогноз и баланс предметов =====
@@ -326,15 +326,23 @@ const dd=n=>pl(n,'день','дня','дней'),wks=n=>pl(n,'неделя','н�
 const winDay=k=>Math.round(Date.UTC(st.gy,WIN[k][1],WIN[k][2])/864e5),dstr=n=>ru(new Date(n*864e5).toISOString());
 const gradOf=c=>{const d=new Date;return d.getFullYear()+(d.getMonth()>=7?1:0)+(11-c)};
 const cls=()=>st.gy?11-(st.gy-gradOf(11)):null;
-// Уроков осталось по предмету: в уроке около 60% нового, остальное повторение
-const leftL=s=>Math.ceil(D.filter(d=>d[1]==s&&isNew(d)).length/(size()*.6));
+// Программа НЦТ для ЕНТ с 2026 года: число тем. LPT: сколько уроков по 20 заданий нужно на тему, это наша оценка
+const PROG={M:18,I:13,H:55,R:14,L:10},LPT={M:5,I:5,H:1,R:1,L:2};
+const SUBJ=()=>Object.keys(S).filter(s=>per(s));
 const per=s=>week().filter((_,i)=>subj(i).includes(s)).length;
-const allTopics=()=>Object.keys(S).filter(s=>s!='R').flatMap(s=>topics(s).map(t=>[s,t]));
-// Дней до конца первого круга и неделя на закрепление. Без предмета в плане круг не закончится
-const planDays=()=>{let m=0;for(const s in S){const l=leftL(s);if(!l)continue;const w=per(s);if(!w)return Infinity;m=Math.max(m,Math.ceil(l/w*7))}return m?m+7:0};
-const paceDays=(d,k)=>{const t=Object.keys(S).reduce((a,s)=>a+leftL(s),0);return t?Math.ceil(t/(d*k)*7)+7:0};
+const needL=s=>PROG[s]*LPT[s];
+const doneL=s=>Object.values(st.les||{}).reduce((a,x)=>a+((x.s||[]).includes(s)?(x.z||20)/20:0),0);
+const leftL=s=>Math.max(0,needL(s)-doneL(s));
+const rate=s=>per(s)*size()/20;
+const came=()=>st.en??st.first??day();
+const subjDays=s=>Math.ceil(leftL(s)/rate(s)*7);
+// Срок по самому долгому из выбранных предметов
+const planDays=()=>{const a=SUBJ();return a.length?Math.max(...a.map(subjDays)):Infinity};
+const paceDays=(d,k)=>Math.ceil(SUBJ().reduce((a,s)=>a+leftL(s),0)/(d*k)*7);
+// Отставание: сколько уроков по плану прошло с даты входа без занятия
+const missed=()=>{const m=monday();let n=0;for(let i=0;i<7;i++){const k=m+i;if(k<day()&&k>=came()&&subj(i).length&&!les(k))n++}return n};
 const PACE=[[3,2],[6,2],[6,3]];
-const verdict=(fin,left)=>left<=0?['bad','Уже прошло']:fin===Infinity?['bad','Не все предметы в плане']:fin>left?['bad','Не успеваешь']:fin>left-56?['mid','Впритык']:['good','Успеваешь'];
+const verdict=(fin,left)=>left<=0?['bad','Уже прошло']:fin===Infinity?['bad','План пустой']:fin>left?['bad','Не успеваешь пройти все темы']:fin>left-56?['mid','Впритык']:['good','Успеваешь пройти все темы'];
 const bal=()=>{const out=[],used=[];for(const s of Object.keys(S).sort((a,b)=>PTS[b]-PTS[a])){const seen=D.filter(d=>d[1]==s&&st.q[d[0]]),bad=seen.filter(d=>st.q[d[0]].s==0).length,weak=seen.length>=15&&bad/seen.length>.4,n=per(s),need=NORM[s]+(weak?1:0);if(n>=need)continue;
   const t=(new Date().getDay()+6)%7,ord=[0,1,2,3,4,5,6].map(i=>(t+1+i)%7).filter(i=>!subj(i).includes(s)&&!used.includes(i));let best=null;
   for(const i of ord){const x=subj(i).filter(k=>per(k)>NORM[k]).sort((a,b)=>per(b)-NORM[b]-per(a)+NORM[a]||PTS[a]-PTS[b])[0];if(x&&subj(i).length>1){best=[i,x];break}}
@@ -344,18 +352,20 @@ const balBox=()=>{const b=bal();return b.map(x=>`<div class="need bl"><p><b>${S[
 const WHEN=['в понедельник','во вторник','в среду','в четверг','в пятницу','в субботу','в воскресенье'];
 const clsBtns=()=>`<div class="tabs">${[9,10,11].map(c=>`<button data-a="cls" data-k="${c}" aria-pressed="${cls()==c}">${c} класс</button>`).join('')}</div>`;
 const goalCard=()=>{if(!st.gy||winDay('sum')+60<day())return`<section class="sec goal"><div class="w"><h2>Сколько осталось до ЕНТ?</h2><p style="margin-bottom:14px">Укажи, в каком ты сейчас классе. Посчитаем дни до экзамена и успеваешь ли ты пройти все темы.</p>${clsBtns()}</div></section>`;
- const t=day(),k=WIN[st.ek]?st.ek:'jan',x=winDay(k),left=x-t,fin=planDays(),T=allTopics(),seen=T.filter(z=>D.some(d=>d[1]==z[0]&&d[2]==z[1]&&st.q[d[0]])).length,green=T.filter(z=>level(...z)[0]=='g').length,q=D.filter(open),qs=q.filter(d=>st.q[d[0]]).length,v=verdict(fin,left),n=[0,1,2,3,4,5,6].filter(i=>subj(i).length).length,sum=[0,1,2,3,4,5,6].reduce((a,i)=>a+subj(i).length,0);
- const good=PACE.find(p=>paceDays(...p)<=left-56)||PACE.find(p=>paceDays(...p)<=left);
- const adv=left<=0?'Выбери следующее окно ниже.':fin===Infinity?'Добавь в план недостающие предметы, иначе круг не закончится.':v[0]=='good'?`После первого круга останется ${wks(Math.floor((left-fin)/7))} на второй круг, сложные задачи и пробные ЕНТ. Не сбавляй темп: на баллы работает повторение.`:good?`Нужно ускориться: занимайся ${good[0]} дней в неделю по ${good[1]} предмета.`:'Даже 6 дней по 3 предмета не хватит на все темы. Начни с математики и информатики, это 100 баллов из 140, и выбери окно позже.';
+ const t=day(),k=WIN[st.ek]?st.ek:'jan',x=winDay(k),left=x-t,A=SUBJ(),fin=planDays(),q=D.filter(open),qs=q.filter(d=>st.q[d[0]]).length,v=verdict(fin,left),n=[0,1,2,3,4,5,6].filter(i=>subj(i).length).length,sum=A.reduce((a,s)=>a+per(s),0),T=A.reduce((a,s)=>a+PROG[s],0),need=A.reduce((a,s)=>a+needL(s),0),dn=A.reduce((a,s)=>a+Math.min(needL(s),doneL(s)),0),ms=missed();
+ const good=PACE.find(p=>paceDays(...p)<=left-56)||PACE.find(p=>paceDays(...p)<=left),slow=A.length?[...A].sort((a,b)=>subjDays(b)-subjDays(a))[0]:null,rest=A.filter(s=>s!=slow).map(subjDays),faster=slow&&per(slow)<6?Math.max(...rest,Math.ceil(leftL(slow)/((per(slow)+1)*size()/20)*7)):fin;
+ const adv=left<=0?'Выбери следующее окно ниже.':fin===Infinity?'Выбери предметы в плане на неделю.':v[0]=='good'?`Останется ${wks(Math.floor((left-fin)/7))} на повторение и пробные ЕНТ. Не сбавляй темп.`:good?`Нужно ускориться: занимайся ${good[0]} дней в неделю по ${good[1]} предмета.`.replace('3 дней','3 дня'):'Даже 6 дней по 3 предмета не хватит на все темы. Начни с математики и информатики, это 100 баллов из 140, и выбери окно позже.';
  return`<section class="sec goal"><div class="w"><h2>До ЕНТ: ${left>0?dd(left):'срок прошел'}</h2>${left>0?`<p class="big">${left>=14?`Это ${wks(Math.floor(left/7))}${left>=30?', или '+mon(left):''}. `:''}Цель: ${WIN[k][0].toLowerCase().replace('ент','ЕНТ')} ${WIN[k][3]} ${st.gy} года.</p>`:''}
- <div class="gb"><div class="gx"><b>${T.length}</b>${pl(T.length,"тема","темы","тем").replace(/^\d+ /,"")} и ${pl(topics("R").length,"вариант","варианта","вариантов")} чтения</div><div class="gx"><b>${seen}</b>начато тем</div><div class="gx"><b>${green}</b>усвоено тем</div><div class="gx"><b>${qs} из ${q.length}</b>заданий решал</div></div>
- <div class="vd ${v[0]}"><b>${v[1]}</b><p>${fin===Infinity?'':fin?`Твой план: ${pl(n,'день','дня','дней')} в неделю, ${pl(sum,'урок','урока','уроков')} по предметам. Все темы сайта один раз пройдешь за <b>${dd(fin)}</b>: это ${wks(Math.ceil(fin/7))}${fin>=30?', или '+mon(fin):''}, до ${dstr(t+fin)}. `:'Первый круг пройден. '}${adv}</p></div>
- ${fin?`<h3>Сколько займут все темы при разном темпе</h3><div class="pc">${PACE.map(p=>{const z=paceDays(...p),w=verdict(z,left),mx=paceDays(...PACE[0]);return`<div><span>${p[0]} дня в неделю по ${p[1]} предмета</span><b>${dd(z)}</b><small>${wks(Math.ceil(z/7))}, ${mon(z)}</small><i class="${w[0]}" style="width:${Math.max(6,z/mx*100)}%"></i></div>`}).join('').replaceAll('6 дня','6 дней')}</div>`:''}
+ <div class="gb"><div class="gx"><b>${T}</b>${pl(T,'тема','темы','тем').replace(/^\d+ /,'')} по программе ЕНТ</div><div class="gx"><b>${dn} из ${need}</b>уроков пройдено</div><div class="gx"><b>${t-came()+1}-й день</b>подготовки, начал ${dstr(came())}</div><div class="gx"><b>${qs} из ${q.length}</b>заданий сайта решал</div></div>
+ <div class="vd ${v[0]}"><b>${v[1]}</b><p>${fin===Infinity?'':`На все темы выбранных предметов тебе нужно <b>${dd(fin)}</b>${fin>=14?`: это ${wks(Math.ceil(fin/7))}${fin>=30?', или '+mon(fin):''}`:''}. Закончишь ${dstr(t+fin)}. Твой ритм: ${dd(n)} в неделю, ${pl(sum,'урок','урока','уроков')} по предметам. `}${adv}</p>${ms?`<p style="margin-top:8px"><b>На этой неделе пропущено: ${dd(ms)}.</b> Догони, иначе срок сдвинется.</p>`:''}</div>
+ ${A.length?`<h3>По каждому предмету</h3><div class="scroll sbj"><table><thead><tr><th>Предмет</th><th>Тем</th><th>Осталось уроков</th><th>В неделю</th><th>Закончишь</th></tr></thead><tbody>${[...A].sort((a,b)=>subjDays(b)-subjDays(a)).map(s=>`<tr><td>${S[s]}</td><td>${PROG[s]}</td><td>${String(leftL(s)).replace('.',',')}</td><td>${per(s)}</td><td>через ${dd(subjDays(s))}</td></tr>`).join('')}</tbody></table></div>${slow&&fin-faster>=7?`<p class="need" style="margin-top:12px">Дольше всего идет ${low(S[slow])}. Поставь ее еще один раз в неделю, и закончишь на ${dd(fin-faster)} раньше.</p>`.replace('чтение. Поставь ее','чтение. Поставь его'):''}`:''}
+ ${fin&&fin<Infinity?`<h3>Сколько займут все темы при разном темпе</h3><div class="pc">${PACE.map(p=>{const z=paceDays(...p),w=verdict(z,left),mx=paceDays(...PACE[0])||1;return`<div><span>${dd(p[0])} в неделю по ${p[1]} предмета</span><b>${dd(z)}</b><small>${wks(Math.ceil(z/7))}, ${mon(z)}</small><i class="${w[0]}" style="width:${Math.max(6,z/mx*100)}%"></i></div>`}).join('')}</div><p class="note">Если ставить чаще те предметы, где осталось больше уроков.</p>`:''}
  <h3>Когда сдаешь</h3>${clsBtns()}<div class="pc win">${Object.keys(WIN).map(w=>{const l=winDay(w)-t,z=verdict(fin,l);return`<button data-a="ek" data-k="${w}" aria-pressed="${w==k}"><b>${WIN[w][0]}</b><span>${WIN[w][3]} ${st.gy}, ${WIN[w][4]}</span><small>${l>0?'осталось '+dd(l)+'. ':''}${z[1]}</small></button>`}).join('')}</div>
- <p class="note">Точные дни НЦТ объявляет каждый год, проверь на testcenter.kz. Прогноз считает темы, которые есть на сайте. Он меняется сам, когда ты занимаешься, меняешь план или когда добавляются новые задания.</p></div></section>`};
+ <p class="note">Темы взяты из программ НЦТ для ЕНТ с 2026 года. Уроков на тему: математика и информатика 5, мат. грамотность 2, история и чтение 1. Это оценка, а не норма НЦТ. Задания есть пока не по всем темам, мы их добавляем. Точные дни экзамена проверь на testcenter.kz.</p></div></section>`};
 const planCard=()=>{const m=monday(),t=day()-m,g=going();return`<section class="sec"><div class="w"><h2>Уроки на неделю</h2><p class="note" style="margin:0 0 14px">Темы выбирать не нужно: программа сама дает следующую и возвращает ошибки.${g!=null?' Сначала закончи начатый урок.':''}</p>${balBox()}
 <div class="week">${week().map((_,i)=>{const p=subj(i),f=i<t&&!les(m+i)&&m+i<(st.first??day());return`<div class="ld ${i==t?'now':''}"><div><b>${DAYS[i]}${i==t?', сегодня':''}</b><span>${p.length?p.map(k=>S[k]+(i==t&&!les(m+i)?': '+low(theme(k)):'')).join('<br>'):'Выходной'}</span></div>${p.length&&!f?lesBtn(m+i):''}</div>`}).join('')}</div>
-<details class="pl"><summary>Изменить предметы и нагрузку</summary><p style="margin:10px 0">Удобно сочетать один точный и один гуманитарный. Много дополнительных занятий в этот день? Оставь один предмет или выходной.</p><div class="tabs"><button data-a="sz" data-k="20" aria-pressed="${size()==20}">20 заданий на предмет</button><button data-a="sz" data-k="10" aria-pressed="${size()==10}">10 заданий</button></div>${(()=>{const u=new Set(week().flat()),n=Object.keys(S).filter(k=>!u.has(k));return n.length?`<p class="need">В плане нет: ${n.map(k=>S[k]).join(', ')}. Без порога по каждому предмету ЕНТ не засчитают.</p>`:''})()}<div class="week">${week().map((p,i)=>`<div class="wd ${i==t?'now':''}"><b>${DAYS[i]}</b>${[0,1,2].map(j=>`<select data-w="${i}:${j}" id="w${i}${j}" aria-label="${DAYS[i]}, предмет ${j+1}"><option value="">нет</option>${Object.keys(S).map(k=>`<option value="${k}" ${p[j]==k?'selected':''}>${SH[k]}</option>`).join('')}</select>`).join('')}</div>`).join('')}</div></details></div></section>`};
+<details class="pl"><summary>Изменить предметы и нагрузку</summary><h3>1. В каком ты классе?</h3>${clsBtns()}${!st.gy?'<p class="need">Сначала укажи класс, тогда посчитаем, сколько времени тебе нужно.</p>':`<h3>2. Какой ритм?</h3><p style="margin:10px 0">Удобно сочетать один точный и один гуманитарный. Много дополнительных занятий в этот день? Оставь один предмет или выходной.</p><div class="tabs"><button data-a="sz" data-k="20" aria-pressed="${size()==20}">20 заданий на предмет</button><button data-a="sz" data-k="10" aria-pressed="${size()==10}">10 заданий</button></div>${(()=>{const u=new Set(week().flat()),n=Object.keys(S).filter(k=>!u.has(k));return n.length?`<p class="need">В плане нет: ${n.map(k=>S[k]).join(', ')}. Без порога по каждому предмету ЕНТ не засчитают.</p>`:''})()}<div class="week">${week().map((p,i)=>`<div class="wd ${i==t?'now':''}"><b>${DAYS[i]}</b>${[0,1,2].map(j=>`<select data-w="${i}:${j}" id="w${i}${j}" aria-label="${DAYS[i]}, предмет ${j+1}"><option value="">нет</option>${Object.keys(S).map(k=>`<option value="${k}" ${p[j]==k?'selected':''}>${SH[k]}</option>`).join('')}</select>`).join('')}</div>`).join('')}</div>${planSum()}`}</details></div></section>`};
+const planSum=()=>{const f=planDays(),l=winDay(WIN[st.ek]?st.ek:'jan')-day(),v=verdict(f,l);return f===Infinity?'<p class="need">Выбери хотя бы один предмет.</p>':`<div class="vd ${v[0]}" style="background:var(--bg);margin-top:16px"><b>При таком плане: ${dd(f)}</b><p>Столько нужно на все темы выбранных предметов: ${wks(Math.ceil(f/7))}, ${mon(f)}, до ${dstr(day()+f)}. До ЕНТ ${dd(l)}. ${v[1]}.</p></div>`};
 const heroLes=()=>{const g=going(),k=g??nextDay(),t=day(),m=monday(),done=les(t),p=k==null?[]:subj(k-m),nm=p.map(x=>low(S[x])).join(', ').replace(/, ([^,]*)$/,' и $1');
  if(g!=null)return[`Урок не закончен`,`Осталось вопросов: ${st.ses.queue.length}. Продолжи с того же места.`,'Продолжить урок','resume',''];
  const l=k==null?[]:p.flatMap(s=>lessonOf(s,size()));
@@ -410,7 +420,7 @@ const cloudClick=async(a,k,b)=>{
  else if(a=='pdf')makePdf(b);
  else if(a=='pastpdf')makePdf(b,1);else if(a=='past')startPast();
  else if(a=='les')startLes(+k);
- else if(a=='cls'){st.gy=gradOf(+k);if(winDay('jan')<=day())st.ek=winDay('mar')>day()?'mar':'sum';else st.ek=st.ek||'jan';save();const y=scrollY;draw();scrollTo(0,y)}
+ else if(a=='cls'){st.gy=gradOf(+k);if(winDay('jan')<=day())st.ek=winDay('mar')>day()?'mar':'sum';else st.ek=st.ek||'jan';const op=app.querySelector('.pl'),o=op&&op.open;save();const y=scrollY;draw();if(o)app.querySelector('.pl').open=true;scrollTo(0,y)}
  else if(a=='ek'){st.ek=k;save();const y=scrollY;draw();scrollTo(0,y)}
  else if(a=='fix'){const[i,s,x]=k.split(':'),w=week().map(z=>[0,1,2].map(j=>z[j]||''));const j=x?w[i].indexOf(x):w[i].findIndex(z=>!z);if(j>=0){w[i][j]=s;st.week=w;save()}const y=scrollY;draw();scrollTo(0,y)}
  else if(a=='sz'){st.sz=+k;save();const y=scrollY;draw();app.querySelector('.pl').open=true;scrollTo(0,y)}
