@@ -47,7 +47,6 @@ const offBox=()=>`<div class="off"><h3>Официальные варианты �
 const topics=s=>[...new Set(D.filter(d=>d[1]==s&&open(d)).map(d=>d[2]))];
 const level=(s,t)=>{const a=D.filter(d=>d[1]==s&&d[2]==t),k=a.filter(d=>st.q[d[0]]);if(!k.length)return['','не начата'];const v=a.reduce((n,d)=>n+Math.min((st.q[d[0]]||{s:0}).s,2)/2,0)/a.length;return v>=.85&&!a.some(d=>holds(d[0]))?['g','усвоена']:v>=.4?['y','почти']:['r','учить']};
 const pick=(list,n)=>{list=list.filter(open);const t=day(),W=list.filter(d=>waits(d[0]));list=list.filter(d=>!waits(d[0]));const due=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due<=t)),nw=list.filter(d=>!st.q[d[0]]),rest=mix(list.filter(d=>st.q[d[0]]&&st.q[d[0]].due>t));const z=[...W,...due,...nw,...rest].slice(0,n).map(d=>d[0]);return z[0]&&z[0][0]=='R'?z.sort():z};
-const dayList=()=>{const t=day(),p=today(),err=mix(D.filter(d=>st.q[d[0]]&&st.q[d[0]].s==0&&st.q[d[0]].due<=t&&!p.includes(d[1]))).slice(0,p.length?5:15).map(d=>d[0]);return[...err,...p.flatMap(s=>{const n=10,a=D.filter(d=>d[1]==s),h=pick(a.filter(hard),Math.round(n*.4));return[...pick(a.filter(d=>!hard(d)),n-h.length),...h]})]};
 const start=(items,name)=>{st.ses={name,queue:items,total:items.length,done:0,errs:[],ph:'ask'};deal();save();draw()};
 const deal=()=>{const s=st.ses,c=s.queue[0];s.ph='ask';s.pick=null;s.hl=0;s.ck=s.co=s.rp=null;if(c)s.ord=mix(c.o.map((_,i)=>i))};
 const mark=(id,ok)=>{const t=day(),r=st.q[id]||{s:0,due:t};if(ok){if(r.due<=t){r.due=t+STEP[Math.min(r.s,4)];r.s++}}else{r.s=0;r.due=t+1}r.l=t;st.first??=t;st.q[id]=r};
@@ -66,13 +65,13 @@ const next=()=>{const s=st.ses,c=s.queue[0];
  save();draw()};
 const put=(c,n)=>{const x=c.g?Object.assign(gen(...c.g),{need:c.need,miss:c.miss}):c;st.ses.queue.splice(Math.min(n,st.ses.queue.length),0,x)};
 
-const hills=`<svg viewBox="0 0 1200 270" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="930" cy="78" r="44" fill="var(--sun)"/><path d="M0 150Q180 70 380 130T760 110T1200 120V270H0Z" fill="var(--h1)"/><path d="M0 200Q240 120 520 180T1200 150V270H0Z" fill="var(--h2)"/><path d="M0 240Q300 180 640 225T1200 205V270H0Z" fill="var(--h3)"/></svg>`;
-const home=()=>{const p=today(),er=!p.length&&dayList().length,s=st.ses&&st.ses.queue.length;
-app.innerHTML=`${userbar()}<section class="hero">${hills}<div class="w"><h1>${p.length?`Сегодня: ${p.map(x=>low(S[x])).join(', ').replace(/, ([^,]*)$/,' и $1')}`:'Сегодня выходной'}</h1><p>${p.length?`Вопросов: ${p.length*10}. Сначала повторим, где ошибался, потом новое.`:er?'По желанию можно повторить ошибки.':'Отдохни. План можно изменить ниже.'}</p>${s||p.length||er?`<button class="go" data-a="${s?'resume':'day'}">${s?'Продолжить занятие':p.length?'Начать сегодня':'Повторить ошибки'}</button>`:''}</div></section>
-${pastCard()}${planCard()}${exCard()}<section class="sec"><div class="w"><h2>Мои темы</h2><div class="tabs">${Object.keys(S).map(k=>`<button data-a="tab" data-k="${k}" aria-pressed="${st.tab==k}">${S[k]}</button>`).join('')}</div><div class="grid">${topics(st.tab).map(t=>{const[c,n]=level(st.tab,t);return`<button class="t" data-a="topic" data-k="${esc(t)}"><i class="dot ${c}"></i><b>${esc(t)}</b><small>${n}</small></button>`}).join('')}</div>${offBox()}<p class="note">${st.tab=='R'?'Еще 10 вариантов ждут пробного ЕНТ и открываются по одному после него. ':''}Тема становится зеленой, когда ответы верны в разные дни, а не за один вечер.</p></div></section>
+const hills=`<i class="suny" aria-hidden="true"></i><svg viewBox="0 0 1200 270" preserveAspectRatio="none" aria-hidden="true"><path d="M0 150Q180 70 380 130T760 110T1200 120V270H0Z" fill="var(--h1)"/><path d="M0 200Q240 120 520 180T1200 150V270H0Z" fill="var(--h2)"/><path d="M0 240Q300 180 640 225T1200 205V270H0Z" fill="var(--h3)"/></svg>`;
+const home=()=>{const h=heroLes();
+app.innerHTML=`${userbar()}<section class="hero">${hills}<div class="w"><h1>${h[0]}</h1><p>${h[1]}</p>${h[2]?`<button class="go" data-a="${h[3]}" data-k="${h[4]}">${h[2]}</button>`:''}</div></section>
+${planCard()}${pastCard()}${exCard()}<section class="sec"><div class="w"><h2>Мои темы</h2><div class="tabs">${Object.keys(S).map(k=>`<button data-a="tab" data-k="${k}" aria-pressed="${st.tab==k}">${S[k]}</button>`).join('')}</div><div class="grid">${topics(st.tab).map(t=>{const[c,n]=level(st.tab,t);return`<button class="t" data-a="topic" data-k="${esc(t)}"><i class="dot ${c}"></i><b>${esc(t)}</b><small>${n}</small></button>`}).join('')}</div>${offBox()}<p class="note">${st.tab=='R'?'Еще 10 вариантов ждут пробного ЕНТ и открываются по одному после него. ':''}Тема становится зеленой, когда ответы верны в разные дни, а не за один вечер.</p></div></section>
 <section class="sec"><div class="w"><h2>Одна формула с трех сторон</h2><div class="grid">${F.map((f,i)=>`<button class="t" data-a="form" data-k="${i}"><b>${esc(f.n)}</b></button>`).join('')}</div><p class="note">Числа каждый раз новые. Прогресс сохраняется и виден на любом устройстве после входа.</p></div></section>`};
 const quiz=()=>{const s=st.ses,c=s.queue[0];
-if(!c){if(s.log)endPast(s);app.innerHTML=`<section class="hero" style="min-height:100vh">${hills}<div class="w end"><h1>Занятие пройдено</h1><p>${s.errs.length?`Ошибок и «Не знаю»: ${s.errs.length}. Все разобраны, завтра проверим снова:`:'Все ответы верные с первого раза.'}</p>${s.errs.length?`<ul>${s.errs.slice(0,12).map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}${s.log&&s.log.length?cmpPast(s)+pdfBox():''}<button class="alt" data-a="home">К темам</button></div></section>`;if(s.log)pdfLibs().catch(()=>{});return}
+if(!c){if(s.log)endPast(s);endLes(s);app.innerHTML=`<section class="hero" style="min-height:100vh">${hills}<div class="w end"><h1>Занятие пройдено</h1><p>${s.errs.length?`Ошибок и «Не знаю»: ${s.errs.length}. Все разобраны, завтра проверим снова:`:'Все ответы верные с первого раза.'}</p>${s.errs.length?`<ul>${s.errs.slice(0,12).map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}${s.log&&s.log.length?cmpPast(s)+pdfBox():''}<button class="alt" data-a="home">К темам</button></div></section>`;if(s.log)pdfLibs().catch(()=>{});return}
 const shown=['good','learn','fixed'].includes(s.ph),url=VIDEO[c.v];
 app.innerHTML=`<div class="quiz"><div class="top"><button data-a="pause">Пауза</button><div class="bar" role="progressbar" aria-valuenow="${s.done}" aria-valuemax="${s.total}"><i style="width:${s.done/s.total*100}%"></i></div><span class="tag">${s.done} из ${s.total}</span></div>
 ${s.ph=='retry'?'<div class="need">Теперь выбери правильный ответ сам. Без этого дальше не пройти.</div>':c.need?'<div class="need">Этот вопрос вернулся. Проверим, запомнил ли ты.</div>':''}
@@ -273,7 +272,7 @@ const makePdf=async(b,past)=>{const m=document.getElementById(past?'pastm':'pdfm
   const blob=await new Promise((ok,no)=>{try{pdfMake.createPdf(pdfDoc(name,list)).getBlob(ok)}catch(e){no(e)}});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ENT ${name.replace(/[^\p{L}\d. ]/gu,'')} ${iso(new Date)}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);m.textContent='Файл сохранен в загрузки.'}
  catch(e){m.textContent='Не получилось сделать файл. Проверь интернет и нажми еще раз.'}b.disabled=false};
-const STEPS=[['Составь план','На главной в блоке «План на неделю» выбери предметы на каждый день. Лучше два: один точный и один гуманитарный. Есть силы, ставь три. Загружен, оставь один.'],['Нажми «Начать сегодня»','По 10 вопросов на каждый предмет: сначала те, где ты ошибался, потом новые.'],['Отвечай сам','Правильный ответ загорится зеленым, неправильный красным. Под вопросом появится объяснение.'],['Не знаешь? Нажми «Не знаю»','Это честно. Правильный ответ загорится, прочитай его и запомни.'],['Не понял? Нажми «Не понял»','Объясним проще, до трех раз по-разному. Потом реши похожую задачу и проверь себя.'],['Ошибся? Выучи','Вопрос сразу повторится, потом вернется еще два раза и снова на следующий день.'],['Скачай PDF и выучи','После занятия там все вопросы, ответы и алгоритмы решения. Сначала то, где ошибся.'],['Завтра закрепи','Пройди «Вчерашний тест». В сложных задачах будут другие числа, поэтому учи способ решения, а не ответ.'],['Следи за темами','Красная: учи. Желтая: почти готово. Зеленая: усвоена. Нажми на тему, чтобы потренировать ее отдельно.'],['Раз в месяц сдай пробный ЕНТ','120 заданий на время, как на экзамене. Сразу после покажем баллы и разбор ошибок.']];
+const STEPS=[['Нажми «Начать урок»','Кнопка есть напротив каждого дня. Темы выбирать не нужно: программа сама дает следующую. Пропустил день, нажми «Догнать урок».'],['Иди от легкого к сложному','По 20 заданий на предмет: сначала повторение и легкие, в конце сложные с решением. Возьми черновик. Устал, нажми «Пауза», место сохранится.'],['Подстрой под себя','В блоке «Изменить предметы и нагрузку» можно поменять предметы или взять по 10 заданий, если день загружен.'],['Отвечай сам','Правильный ответ загорится зеленым, неправильный красным. Под вопросом появится объяснение.'],['Не знаешь? Нажми «Не знаю»','Это честно. Правильный ответ загорится, прочитай его и запомни.'],['Не понял? Нажми «Не понял»','Объясним проще, до трех раз по-разному. Потом реши похожую задачу и проверь себя.'],['Ошибся? Выучи','Вопрос сразу повторится, потом вернется еще два раза и снова на следующий день.'],['Скачай PDF и выучи','После занятия там все вопросы, ответы и алгоритмы решения. Сначала то, где ошибся.'],['Завтра закрепи','Пройди «Вчерашний тест». В сложных задачах будут другие числа, поэтому учи способ решения, а не ответ.'],['Следи за темами','Красная: учи. Желтая: почти готово. Зеленая: усвоена. Нажми на тему, чтобы потренировать ее отдельно.'],['Раз в месяц сдай пробный ЕНТ','120 заданий на время, как на экзамене. Сразу после покажем баллы и разбор ошибок.']];
 const steps=()=>`<ol class="steps">${STEPS.map(x=>`<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join('')}</ol>`;
 const pledge=()=>`<section class="hero gate wide">${hills}<div class="w"><div class="msg form"><h1>Не списывай и не обманывай себя</h1><p>Лучше честно проходи и учи. Угаданный ответ на экзамене не поможет, а выученный поможет.</p><button class="go" data-a="honest">Начну честно</button><details ${st.gd?'':'open'}><summary>Как заниматься: ${STEPS.length} шагов</summary>${steps()}</details></div></div></section>`;
 const guide=()=>`<div class="quiz"><div class="top"><button data-a="home2">Назад</button></div><h1>Как заниматься</h1>${steps()}<button class="go" data-a="home2">Понятно</button></div>`;
@@ -281,7 +280,54 @@ const guide=()=>`<div class="quiz"><div class="top"><button data-a="home2">На�
 const DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'],WEEK=[['M','H'],['I','H'],['M','R'],['I','H'],['M','H'],['I','R'],['L','H']],SH={H:'История',I:'Информ.',M:'Матем.',L:'Мат. гр.',R:'Чтение'};
 const week=()=>st.week&&st.week.length==7?st.week:WEEK;
 const today=()=>[...new Set(week()[(new Date().getDay()+6)%7])].filter(k=>S[k]);
-const planCard=()=>{const t=(new Date().getDay()+6)%7;return`<section class="sec"><div class="w"><details class="pl" ${st.week?'':'open'}><summary>План на неделю</summary><p style="margin:6px 0 14px">Поставь один, два или три предмета, по 10 вопросов каждый. Удобно сочетать один точный и один гуманитарный. Много дополнительных занятий в этот день? Оставь один предмет или выходной.</p>${(()=>{const u=new Set(week().flat()),n=Object.keys(S).filter(k=>!u.has(k));return n.length?`<p class="need">В плане нет: ${n.map(k=>S[k]).join(', ')}. Без порога по каждому предмету ЕНТ не засчитают.</p>`:''})()}<div class="week">${week().map((p,i)=>`<div class="wd ${i==t?'now':''}"><b>${DAYS[i]}${i==t?', сегодня':''}${p.some(Boolean)?'':'<small> выходной</small>'}</b>${[0,1,2].map(j=>`<select data-w="${i}:${j}" id="w${i}${j}" aria-label="${DAYS[i]}, предмет ${j+1}"><option value="">нет</option>${Object.keys(S).map(k=>`<option value="${k}" ${p[j]==k?'selected':''}>${SH[k]}</option>`).join('')}</select>`).join('')}</div>`).join('')}</div></details></div></section>`};
+// ===== Уроки: программа сама ведет по темам, ученик ничего не выбирает =====
+// Блоки в школьном порядке. Новое берем из текущего блока, повторение из пройденных
+const PATH={M:[['Степени и корни','Степени','Радикалы','Степени и радикалы'],['Уравнения','Формулы сокращенного умножения','Линейные уравнения','Квадратные уравнения','Системы уравнений','Уравнения и системы'],['Неравенства и функции','Неравенства','Функции'],['Прогрессии','Прогрессии'],['Логарифмы и показательные уравнения','Логарифмы','Показательные и логарифмы'],['Тригонометрия','Тригонометрия'],['Производная и интеграл','Производные','Производная и интеграл'],['Планиметрия и векторы','Планиметрия','Векторы'],['Стереометрия','Стереометрия']],
+I:[['Информация и ее измерение','Информация и технологии','Измерение информации'],['Системы счисления','Системы счисления'],['Логика','Логика'],['Устройство компьютера','Устройства'],['Основы программирования','Программирование','Python: циклы и условия'],['Python: строки, списки, функции','Python: строки и списки','Python: функции и рекурсия'],['Алгоритмы и графы','Графы и алгоритмы'],['Excel и базы данных','Excel','Базы данных'],['Сети, веб и безопасность','Сети и веб','Веб: HTML, CSS, JavaScript','Безопасность','Искусственный интеллект']],
+L:[['Проценты и пропорции','Проценты','Пропорции'],['Таблицы и диаграммы','Таблицы','Диаграммы'],['Среднее, медиана, статистика','Среднее','Медиана','Статистика'],['Движение и единицы','Движение','Единицы'],['Комбинаторика и вероятность','Комбинаторика','Вероятность'],['Множества и последовательности','Множества','Последовательности'],['Геометрия','Геометрия']]};
+// Доли уровней: легкие, средние, сложные
+const MIX={M:[.3,.3,.4],I:[.4,.35,.25],L:[.4,.4,.2],H:[1,0,0]};
+const unit=d=>{const p=PATH[d[1]];if(!p)return 0;const i=p.findIndex(u=>u.indexOf(d[2],1)>0);return i<0?99:i};
+const size=()=>st.sz==10?10:20;
+const isNew=d=>open(d)&&!st.q[d[0]];
+// Текущий блок: первый, где остались новые сложные задания, потом любой с новыми
+const curUnit=s=>{const a=D.filter(d=>d[1]==s&&isNew(d)),c=a.filter(d=>d[9]=='C'),l=(c.length?c:a).map(unit);return l.length?Math.min(...l):-1};
+const theme=s=>{if(s=='R'||s=='H'){const d=D.find(x=>x[1]==s&&isNew(x));return d?d[2]:'повторение'}const u=curUnit(s);return u<0?'повторение':(PATH[s][u]||['разные темы'])[0]};
+const byDue=a=>mix(a).sort((x,y)=>waits(y[0])-waits(x[0])||(st.q[x[0]]||{s:0}).s-(st.q[y[0]]||{s:0}).s);
+const lessonOf=(s,n)=>{const t=day(),all=D.filter(d=>d[1]==s&&open(d)),due=byDue(all.filter(d=>waits(d[0])||st.q[d[0]]&&st.q[d[0]].due<=t));
+ if(s=='R'){const o=due.slice(0,Math.round(n*.4)),nw=all.filter(d=>isNew(d)&&!o.includes(d));let i=0;while(o.length<n&&i<nw.length){const k=nw[i][6];while(i<nw.length&&nw[i][6]==k)o.push(nw[i++])}
+  [...due,...mix(all)].forEach(d=>{if(o.length<n&&!o.includes(d))o.push(d)});return o.map(d=>d[0]).sort()}
+ const cu=curUnit(s),near=d=>{const u=unit(d);return u==cu?0:u<cu?1:2+u},out=[],used={},lv=d=>d[9]||'A',
+ take=(a,k,cap)=>{let m=0;for(const d of a){if(m>=k)break;if(out.includes(d))continue;if(cap&&lv(d)!='A'&&(used[d[8]]||0)>=2)continue;out.push(d);used[d[8]]=(used[d[8]]||0)+1;m++}return m};
+ const q=MIX[s].map(x=>Math.round(x*n));q[0]+=n-q[0]-q[1]-q[2];
+ ['A','B','C'].forEach((L,i)=>{const mine=all.filter(d=>lv(d)==L),nw=mine.filter(isNew).filter(d=>!waits(d[0])).map((d,j)=>[d,near(d),j]).sort((x,y)=>x[1]-y[1]||x[2]-y[2]).map(x=>x[0]),du=due.filter(d=>lv(d)==L);
+  let k=q[i];k-=take(du,Math.round(k*.4));k-=take(nw,k,1);k-=take(nw,k);k-=take(du,k);
+  // Сложных новых и повторов не хватило: берем пройденные сложные раньше срока, и только потом легче
+  if(k>0)k-=take(mix(mine),k);});
+ for(const L of['B','C','A'])take(all.filter(d=>lv(d)==L).sort((a,b)=>isNew(b)-isNew(a)),n-out.length);
+ return[...out.filter(d=>lv(d)=='A'),...out.filter(d=>lv(d)=='B'),...out.filter(d=>lv(d)=='C')].map(d=>d[0])};
+const mins=ids=>{const m=ids.reduce((a,i)=>a+({B:2,C:4}[by[i][9]]||(by[i][1]=='R'?1:.7)),0);return Math.max(5,Math.round(m/5)*5)};
+const monday=()=>day()-(new Date().getDay()+6)%7;
+const subj=i=>[...new Set(week()[i])].filter(k=>S[k]);
+const les=k=>(st.les||{})[k];
+const going=()=>st.ses&&st.ses.queue.length&&st.ses.ld!=null?st.ses.ld:null;
+// Следующий урок: пропущенный на этой неделе, сегодняшний, потом ближайший
+const nextDay=()=>{const m=monday(),t=day();for(let i=0;i<7;i++)if(subj(i).length&&!les(m+i)&&(m+i>=t||m+i>=(st.first??t)))return m+i;return null};
+const startLes=k=>{const i=k-monday();if(i<0||i>6)return;const p=subj(i);if(!p.length)return;view='quiz';start(p.flatMap(s=>lessonOf(s,size())).map(card),'day');st.ses.ld=k;save()};
+const endLes=s=>{if(s.ld==null||s.lf)return;s.lf=1;(st.les||(st.les={}))[s.ld]={ok:s.log?s.log.filter(x=>x.r=='ok').length:0,n:s.log?s.log.length:s.total,d:day()};save()};
+const lesBtn=k=>{const t=day(),x=les(k),g=going();if(x)return`<span class="dn">Пройден: ${x.ok} из ${x.n}</span>`;if(g==k)return`<button class="go" data-a="resume">Продолжить</button>`;
+ return`<button class="${k==t?'go':'alt'}" data-a="les" data-k="${k}" ${g!=null?'disabled':''}>${k==t?'Начать урок':k<t?'Догнать урок':'Пройти заранее'}</button>`};
+const planCard=()=>{const m=monday(),t=day()-m,g=going();return`<section class="sec"><div class="w"><h2>Уроки на неделю</h2><p class="note" style="margin:0 0 14px">Темы выбирать не нужно: программа сама дает следующую и возвращает ошибки.${g!=null?' Сначала закончи начатый урок.':''}</p>
+<div class="week">${week().map((_,i)=>{const p=subj(i),f=i<t&&!les(m+i)&&m+i<(st.first??day());return`<div class="ld ${i==t?'now':''}"><div><b>${DAYS[i]}${i==t?', сегодня':''}</b><span>${p.length?p.map(k=>S[k]+(i==t&&!les(m+i)?': '+low(theme(k)):'')).join('<br>'):'Выходной'}</span></div>${p.length&&!f?lesBtn(m+i):''}</div>`}).join('')}</div>
+<details class="pl"><summary>Изменить предметы и нагрузку</summary><p style="margin:10px 0">Удобно сочетать один точный и один гуманитарный. Много дополнительных занятий в этот день? Оставь один предмет или выходной.</p><div class="tabs"><button data-a="sz" data-k="20" aria-pressed="${size()==20}">20 заданий на предмет</button><button data-a="sz" data-k="10" aria-pressed="${size()==10}">10 заданий</button></div>${(()=>{const u=new Set(week().flat()),n=Object.keys(S).filter(k=>!u.has(k));return n.length?`<p class="need">В плане нет: ${n.map(k=>S[k]).join(', ')}. Без порога по каждому предмету ЕНТ не засчитают.</p>`:''})()}<div class="week">${week().map((p,i)=>`<div class="wd ${i==t?'now':''}"><b>${DAYS[i]}</b>${[0,1,2].map(j=>`<select data-w="${i}:${j}" id="w${i}${j}" aria-label="${DAYS[i]}, предмет ${j+1}"><option value="">нет</option>${Object.keys(S).map(k=>`<option value="${k}" ${p[j]==k?'selected':''}>${SH[k]}</option>`).join('')}</select>`).join('')}</div>`).join('')}</div></details></div></section>`};
+const heroLes=()=>{const g=going(),k=g??nextDay(),t=day(),m=monday(),done=les(t),p=k==null?[]:subj(k-m),nm=p.map(x=>low(S[x])).join(', ').replace(/, ([^,]*)$/,' и $1');
+ if(g!=null)return[`Урок не закончен`,`Осталось вопросов: ${st.ses.queue.length}. Продолжи с того же места.`,'Продолжить урок','resume',''];
+ const l=k==null?[]:p.flatMap(s=>lessonOf(s,size()));
+ if(k==null)return['Все уроки недели пройдены','Отдохни или повтори темы ниже.','','',''];
+ const info=`Заданий: ${l.length}, примерно ${mins(l)} минут. ${p.includes('M')?'По математике от легких к сложным. ':''}Можно поставить на паузу.`;
+ if(k<t)return[`Догоняем: ${DAYS[k-m].toLowerCase()}`,`${nm[0].toUpperCase()+nm.slice(1)}. ${info}`,'Догнать урок','les',k];
+ if(k==t)return[`Сегодня: ${nm}`,info,'Начать урок','les',k];
+ return[done?'Урок на сегодня пройден':'Сегодня выходной',`Следующий: ${DAYS[k-m].toLowerCase()}, ${nm}. Можно отдохнуть или пройти заранее.`,'Пройти заранее','les',k]};
 app.addEventListener('change',e=>{const w=e.target.dataset.w;if(!w)return;const[i,j]=w.split(':').map(Number);st.week=week().map(x=>[...x]);st.week[i][j]=e.target.value;save();const y=scrollY;draw();app.querySelector('.pl').open=true;scrollTo(0,y);const f=document.getElementById(e.target.id);if(f)f.focus({preventScroll:true})});
 
 // ===== Вчерашний тест: те же вопросы, у формул новые числа =====
@@ -326,6 +372,8 @@ const cloudClick=async(a,k,b)=>{
  if(a=='out'){try{await push()}catch(e){dirty=true}const id=me&&lkey();await sb.auth.signOut();if(!dirty&&id)try{localStorage.removeItem(id)}catch(e){}st=fresh();me=null;D.length=0;msg='';view='login';draw()}
  else if(a=='pdf')makePdf(b);
  else if(a=='pastpdf')makePdf(b,1);else if(a=='past')startPast();
+ else if(a=='les')startLes(+k);
+ else if(a=='sz'){st.sz=+k;save();const y=scrollY;draw();app.querySelector('.pl').open=true;scrollTo(0,y)}
  else if(a=='guide'){view='guide';draw();scrollTo(0,0)}
  else if(a=='honest'){st.pl=day();st.gd=1;save();view=after;draw();scrollTo(0,0)}
  else if(a=='retry'){view='load';draw();boot()}
@@ -354,14 +402,13 @@ addEventListener('online',()=>dirty&&push());
 let view='load';
 const draw=()=>VIEWS[view]?app.innerHTML=VIEWS[view]():view=='exam'?exam():view=='intro'?intro():view=='res'?result():view=='quiz'&&st.ses?quiz():home();
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const{a,k}=b.dataset;
- if(a=='day'){view='quiz';start(dayList().map(card),'day')}
- else if(a=='resume'){view='quiz';draw()}
+ if(a=='resume'){view='quiz';draw()}
  else if(a=='topic'){view='quiz';start(pick(D.filter(d=>d[1]==st.tab&&d[2]==k),10).map(card),k)}
  else if(a=='form'){view='quiz';start([0,1,2,0,1,2].map(x=>gen(+k,x)),'f')}
  else if(a=='tab'){st.tab=k;save();draw()}
  else if(a=='ans')answer(+k);else if(a=='next')next();
  else if(a=='pause'){view='home';draw();scrollTo(0,0)}
- else if(['out','retry','pdf','pastpdf','past','honest','guide','admin','ext','shut','more','del','delno','delyes','npw','copy','repok','rephide'].includes(a))cloudClick(a,k,b);
+ else if(['les','sz','out','retry','pdf','pastpdf','past','honest','guide','admin','ext','shut','more','del','delno','delyes','npw','copy','repok','rephide'].includes(a))cloudClick(a,k,b);
  else if(['hm','ck','rp','rep'].includes(a))helpClick(a,k);
  else if(a!='home')exClick(a,k);
  else{st.ses=null;view='home';save();draw();scrollTo(0,0)}});
