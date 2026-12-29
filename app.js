@@ -491,8 +491,16 @@ const notYet=()=>{const s=st.ses,c=s.queue[0],d=c.id&&by[c.id];if(s.ph!='ask'||!
  const add=lessonOf(d[1],size()).concat(lessonOf(d[1],60)).filter((x,i,a)=>!was.has(x)&&a.indexOf(x)==i).slice(0,n);add.splice(0,add.length,...lesCards(add));
  const p=keep.findIndex(x=>!x.id||by[x.id][1]!=d[1]);keep.splice(p<0?keep.length:p,0,...add);s.queue=keep;s.total+=add.length-n;(s.pn||(s.pn=[])).push(kname(k));deal();save();draw();scrollTo(0,0)};
 const isNew=d=>open(d)&&avail(d)&&!st.q[d[0]];
+// ===== Переход «4 из 5» с 29.12.2026: блок освоен, если из 5 последних первых ответов верны 4, пятый верный и дан в другой день,
+// и каждый тип заданий блока хоть раз решен верно. Тогда оставшиеся новые задания блока идут в запас. Выключить: P45=false =====
+const P45=true,ukey=d=>PATH[d[1]]&&unit(d)<99?d[1]+'/'+PATH[d[1]][unit(d)][0]:null;
+const reserve=d=>P45&&!!(st.up||{})[ukey(d)];
+const newOf=l=>{const n=l.filter(isNew),m=n.filter(d=>!reserve(d));return m.length?m:n};
+const typesOk=k=>{const T={};D.forEach(d=>{if(ukey(d)!=k||!open(d)||!avail(d))return;const f=famKey(d)||d[0];T[f]=T[f]||((st.q[d[0]]||{}).s>0)});return Object.values(T).every(Boolean)};
+const pass45=(d,ok)=>{const k=ukey(d);if(!P45||!k)return;const u=st.u5||(st.u5={}),l=u[k]||(u[k]=[]);l.push([day(),ok?1:0]);if(l.length>5)l.shift()};
+const upCheck=d=>{const k=ukey(d),l=k&&(st.u5||{})[k];if(P45&&l&&!(st.up||{})[k]&&l.length==5&&l[4][1]&&l[4][0]>l[0][0]&&l.filter(x=>x[1]).length>=4&&typesOk(k))(st.up||(st.up={}))[k]=day()};
 // Текущий блок: первый по школьному порядку, где остались новые задания
-const curUnit=s=>{const l=D.filter(d=>d[1]==s&&isNew(d)).map(unit);return l.length?Math.min(...l):-1};
+const curUnit=s=>{const l=newOf(D.filter(d=>d[1]==s)).map(unit);return l.length?Math.min(...l):-1};
 const theme=s=>{if(s=='R'||s=='H'){const d=D.find(x=>x[1]==s&&isNew(x));return d?d[2]:'повторение'}const u=curUnit(s);return u<0?'повторение':(PATH[s][u]||['разные темы'])[0]};
 const byDue=a=>mix(a).sort((x,y)=>waits(y[0])-waits(x[0])||(st.q[x[0]]||{s:0}).s-(st.q[y[0]]||{s:0}).s);
 // ===== Порядок Г3 с 29.12.2026: сначала повторы, потом не больше 4 новых. Вернуть старый порядок: G3=false, прогресс при этом не меняется =====
@@ -506,10 +514,10 @@ let FM=null,FN=0;const famOf=id=>{if(!FM||FN!=D.length){FM={};FN=D.length;D.forE
 const lesCard=(id,used)=>{const r=st.q[id];if(!G3||!r||!r.c||r.due>day()||waits(id))return card(id);const f=famOf(id),i=f.indexOf(r.w||id);for(let j=1;j<f.length;j++){const x=f[(i+j)%f.length];if(x!=id&&!used.has(x)&&open(by[x])&&avail(by[x])){used.add(x);return{...card(x),as:id}}}return card(id)};
 const lesCards=ids=>{const used=new Set(ids);return ids.map(i=>lesCard(i,used))};
 // Первые три блока математики это основа. Пока в ней есть новые задания, повторы степеней, корней и дальше откладываем
-const BASE=3,fresh0=l=>l.some(d=>isNew(d)&&unit(d)<BASE);
+const BASE=3,fresh0=l=>l.some(d=>isNew(d)&&!reserve(d)&&unit(d)<BASE);
 const lessonG3=(s,n)=>{const t=day(),all=D.filter(d=>d[1]==s&&open(d)&&avail(d)),q=d=>st.q[d[0]],lv=d=>d[9]||'A',
  early=s=='M'&&fresh0(all),due=mix(all.filter(d=>(!early||unit(d)<BASE)&&(waits(d[0])||q(d)&&q(d).due<=t))).sort((a,b)=>waits(b[0])-waits(a[0])||(q(a)||{s:0}).s-(q(b)||{s:0}).s||(q(a)||{due:0}).due-(q(b)||{due:0}).due).slice(0,n),
- fresh=all.filter(d=>isNew(d)&&!waits(d[0])),k=Math.min(NEWMAX,n-due.length),out=[];
+ fresh=newOf(all).filter(d=>!waits(d[0])),k=Math.min(NEWMAX,n-due.length),out=[];
  if(s=='R'){if(k>0)for(const x of[...new Set(fresh.map(d=>d[6]))]){const g=fresh.filter(d=>d[6]==x);
    // Текст не делим: если первый же текст на 5 вопросов, берем его целиком
    if(out.length+g.length<=k||!out.length&&g.length<=n-due.length)out.push(...g);else break}
@@ -526,7 +534,7 @@ const lessonOf=(s,n)=>G3?lessonG3(s,n):lessonOld(s,n);
 // Журнал Г3 по неделям: [повторов через 7 дней, из них верно, новых, с другими числами, из них верно, минут*60]
 const wkOf=t=>t-(t+3)%7;
 const g3log=(sb,i,v)=>{if(!st.g3)return;const w=st.g3.w||(st.g3.w={}),k=wkOf(day()),x=w[k]||(w[k]={}),a=x[sb]||(x[sb]=[0,0,0,0,0,0]);a[i]+=v};
-const g3mark=(c,ok)=>{const id=c.as||c.id,r=st.q[id],sb=by[id][1];if(st.ses&&st.ses.ld!=null&&st.g3){if(!r)g3log(sb,2,1);else if(r.due<=day()){if(r.g==7){g3log(sb,0,1);if(ok)g3log(sb,1,1)}if(c.as){g3log(sb,3,1);if(ok)g3log(sb,4,1)}}}if(c.as&&r)r.w=c.id;mark(id,ok)};
+const g3mark=(c,ok)=>{const id=c.as||c.id,r=st.q[id],sb=by[id][1];if(st.ses&&st.ses.ld!=null&&st.g3){if(!r)g3log(sb,2,1);else if(r.due<=day()){if(r.g==7){g3log(sb,0,1);if(ok)g3log(sb,1,1)}if(c.as){g3log(sb,3,1);if(ok)g3log(sb,4,1)}}}if(c.as&&r)r.w=c.id;const les=st.ses&&st.ses.ld!=null;if(les&&(!r||c.as))pass45(by[c.id],ok);mark(id,ok);if(les&&ok)upCheck(by[c.id])};
 const late=(q,n)=>Object.entries(q).filter(([i,r])=>by[i]&&day()-r.due>n).length;
 const lessonOld=(s,n)=>{const t=day(),all=D.filter(d=>d[1]==s&&open(d)&&avail(d)),due=byDue(all.filter(d=>waits(d[0])||st.q[d[0]]&&st.q[d[0]].due<=t));
  if(s=='R'){const o=due.slice(0,Math.round(n*.4)),nw=all.filter(d=>isNew(d)&&!o.includes(d));let i=0;while(o.length<n&&i<nw.length){const k=nw[i][6];while(i<nw.length&&nw[i][6]==k)o.push(nw[i++])}
@@ -639,7 +647,7 @@ const newPass=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomV
 // Эффективность Г3 по неделям для администратора
 const g3Box=s=>{const g=s.g3;if(!g)return'';const q=s.q||{},W=Object.keys(g.w||{}).map(Number).sort((a,b)=>b-a),pc=(a,b)=>b?Math.round(a/b*100)+'% из '+b:'пока нет';
  const od=k=>D.filter(d=>d[1]==k&&q[d[0]]&&day()-q[d[0]].due>7).length;
- return`<details><summary>Порядок Г3 с ${dstr(g.d)}: как идет</summary><p>На старте: заданий решал ${g.b.q}, повторов просрочено больше недели ${g.b.late}. Сейчас просрочено больше недели: ${Object.keys(S).map(k=>S[k]+' '+od(k)).join(', ')}.</p>${W.map(w=>{const x=g.w[w],wp=s.wp&&s.wp.length==7?s.wp:WEEK,pl=[0,1,2,3,4,5,6].filter(i=>w+i<=day()&&w+i>=g.d&&wp[i].some(Boolean)),dn=pl.filter(i=>(s.les||{})[w+i]).length;return`<p><b>Неделя с ${dstr(w)}.</b> Уроков ${dn} из ${pl.length}.</p><div class="scroll"><table><thead><tr><th>Предмет</th><th>Верно через 7 дней</th><th>Верно с другими числами</th><th>Новых</th><th>Минут</th></tr></thead><tbody>${Object.keys(S).filter(k=>x[k]).map(k=>`<tr><td>${S[k]}</td><td>${pc(x[k][1],x[k][0])}</td><td>${pc(x[k][4],x[k][3])}</td><td>${x[k][2]}</td><td>${Math.round(x[k][5]/60)}</td></tr>`).join('')}</tbody></table></div>`}).join('')||'<p>Уроков по этому порядку еще не было.</p>'}</details>`};
+ return`<details><summary>Порядок Г3 с ${dstr(g.d)}: как идет</summary><p>На старте: заданий решал ${g.b.q}, повторов просрочено больше недели ${g.b.late}. Сейчас просрочено больше недели: ${Object.keys(S).map(k=>S[k]+' '+od(k)).join(', ')}.</p>${W.map(w=>{const x=g.w[w],wp=s.wp&&s.wp.length==7?s.wp:WEEK,pl=[0,1,2,3,4,5,6].filter(i=>w+i<=day()&&w+i>=g.d&&wp[i].some(Boolean)),dn=pl.filter(i=>(s.les||{})[w+i]).length;return`<p><b>Неделя с ${dstr(w)}.</b> Уроков ${dn} из ${pl.length}.</p><div class="scroll"><table><thead><tr><th>Предмет</th><th>Верно через 7 дней</th><th>Верно с другими числами</th><th>Новых</th><th>Минут</th></tr></thead><tbody>${Object.keys(S).filter(k=>x[k]).map(k=>`<tr><td>${S[k]}</td><td>${pc(x[k][1],x[k][0])}</td><td>${pc(x[k][4],x[k][3])}</td><td>${x[k][2]}</td><td>${Math.round(x[k][5]/60)}</td></tr>`).join('')}</tbody></table></div>`}).join('')||'<p>Уроков по этому порядку еще не было.</p>'}<p><b>Освоено по правилу «4 из 5»:</b> ${Object.keys(s.up||{}).map(k=>`${esc(k.slice(2))} (${dstr(s.up[k])})`).join(', ')||'пока ничего'}.</p></details>`};
 const admRow=p=>{const s=adm.P[p.id]||{},q=s.q||{},dd=s.days||{},t=day(),n=p.access_until?leftDays(p.access_until):-1,wk=Object.entries(dd).filter(([k])=>k>t-7).reduce((a,[,v])=>a+v[0],0),h=s.hist||[],act=n>=0,op=adm.open==p.id;
 return`<article class="stu"><div class="sh"><div><b>${esc(p.name)}</b><span class="tag">${nice(p.phone)}</span></div><span class="pill ${act?n<=7?'soon':'on':'offp'}">${act?p.access_until>'2090'?'бессрочный':`до ${ru(p.access_until)}, осталось ${n} дн.`:'доступ закрыт'}</span></div>
 <div class="kp"><div><b>${share(q,D)}%</b>усвоено</div><div><b>${wk}</b>ответов за 7 дней</div><div><b>${h.length?h[h.length-1].tot:'нет'}</b>${h.length?'баллов на ЕНТ':'пробных ЕНТ'}</div><div><b>${s.updated_at?ru(iso(new Date(s.updated_at))).slice(0,5):'нет'}</b>был на сайте</div></div>
