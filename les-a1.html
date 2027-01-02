@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Урок 1: плюс и минус на числовой прямой</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dcebd9,#14241b);--card:light-dark(#f4faf1,#1e3427);--ink:light-dark(#1b3527,#dcebdd);--soft:light-dark(#47624f,#a5c0ab);--main:light-dark(#2c6e49,#8fd3a4);--on:light-dark(#fff,#10241a);--h1:light-dark(#c3dfc0,#284b38);--sun:#ffd54a;--off:light-dark(#d3dccf,#33483b);--red:light-dark(#a83a12,#ffb08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Inter,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+main{max-width:620px;margin:auto;padding:6px 0 12px}h1{font-size:clamp(25px,6.6vw,34px);line-height:1.12;margin:18px 0 10px;text-wrap:balance}p{margin:0 0 12px}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--h1);border:0;border-radius:14px;min-height:48px;padding:10px 16px;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-offset:3px}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--main);color:var(--on);flex:1}.lnk{background:none;text-decoration:underline;text-underline-offset:4px;font-weight:500;padding:8px 0}
+.bar{display:flex;gap:5px}.bar i{flex:1;height:7px;border-radius:9px;background:var(--off)}.bar i.d{background:var(--main)}
+.box{background:var(--card);border-radius:20px;padding:18px 14px;margin:6px 0 16px;text-align:center}
+.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.nav{display:flex;gap:10px;margin-top:18px}
+.lamps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,74px);justify-content:center;gap:8px}
+.lp{display:grid;justify-items:center;gap:4px;background:none;padding:4px 0;min-height:0;border-radius:12px}.lp svg{width:100%;max-width:62px;height:auto}.lp b{font-size:27px;line-height:1}.lp small{font-size:15px;color:var(--soft);line-height:1.2}
+.lp .g{fill:var(--off);transition:fill .3s}.lp.on .g{fill:var(--sun)}.lp .ray{opacity:0;transition:opacity .3s;stroke:var(--sun);stroke-width:4;stroke-linecap:round}.lp.on .ray{opacity:1}
+.big{font-size:32px;font-weight:700;margin:10px 0 4px;line-height:1.2}.say{min-height:54px;margin:8px 0}.new{animation:pop .5s}@keyframes pop{from{transform:scale(.4);opacity:0}}
+.word{background:var(--h1);border-radius:14px;padding:11px 14px}.red{color:var(--red)}
+input{font:inherit;font-size:24px;width:130px;text-align:center;padding:9px;border-radius:12px;border:2px solid var(--main);background:var(--bg);color:var(--ink)}
+.opt{display:grid;gap:8px}.opt button{text-align:left}.res{min-height:30px;margin-top:12px}.hm{border:2px solid var(--red)}
+.ln{width:100%;height:auto;display:block}.ln text{font:600 15px Inter,Arial,sans-serif;fill:var(--ink);text-anchor:middle}.ln .cur{font-size:22px;font-weight:700}.ln .arc{fill:none;stroke:var(--main);stroke-width:3;stroke-linecap:round}.ln .arc.l{stroke:var(--red)}.tb{display:grid;gap:4px;max-width:300px;margin:auto;font-size:22px}.tb div{display:flex;justify-content:space-between;padding:7px 14px;border-radius:12px}.tb .hi{background:var(--h1);font-weight:700}
+.m1{color:var(--ink)}.m2{color:var(--red)}.m3{color:light-dark(#1f5fa8,#9cc8ff)}.sgn{font-size:34px;min-width:48px;padding:4px 8px;margin:0 3px;background:var(--bg)}.sgn[aria-pressed=true]{outline:3px solid var(--main)}.line{font-size:clamp(24px,7.4vw,34px);font-weight:700;margin:6px 0 10px;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main id="m"></main>
+<script>{
+const KEY='les_a1';
+// Общий движок пошаговых уроков. Урок задает KEY и S=[{t,h,ok,need,e}]
+const M=document.getElementById('m'),m=n=>String(n).replace('-','−');
+let i=0,hp=0,bad={},Z={},X={},A={};
+try{bad=JSON.parse(localStorage[KEY]||'{}')}catch(e){}
+const line=(f,t,a,b,n)=>{const x=v=>12+(v-f)*(326/(t-f)),dir=Math.sign(b),p=a+dir*n;let s='';for(let v=f;v<=t;v++)s+=`<path d="M${x(v)} ${v==0?62:66}v${v==0?16:8}" stroke="var(--ink)" stroke-width="${v==0?3:1.5}"/>`+(v%2==0?`<text x="${x(v)}" y="96">${m(v)}</text>`:'');
+for(let k=0;k<n;k++){const u=x(a+dir*k),z=x(a+dir*(k+1));s+=`<path class="arc ${dir<0?'l':''} ${k==n-1?'new':''}" d="M${u} 58Q${(u+z)/2} 40 ${z} 58"/>`}
+return`<svg class="ln" viewBox="0 0 350 102" role="img" aria-label="Числовая прямая, сейчас ${m(p)}"><path d="M4 70h342" stroke="var(--ink)" stroke-width="2"/>${s}${n?`<circle cx="${x(a)}" cy="70" r="6" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`:''}<circle cx="${x(p)}" cy="70" r="9" fill="var(--main)"/><text class="cur" x="${Math.min(325,Math.max(22,x(p)))}" y="26">${m(p)}</text></svg>`};
+
+const z=k=>Z[k]||0,
+// Кнопка «следующий шаг»: k имя, n последний шаг
+go=(k,n,a,b='Показать снова')=>`<button data-a="s" data-k="${k}" data-v="${n}">${z(k)>=n?b:a}</button>`,
+saw=(k,n)=>()=>(X[k]||0)>=n,
+walk=(k,f,t,a,b,T,w)=>`<div class="box">${line(f,t,a,b,z(k))}<p class="say">${T[z(k)]}</p>${go(k,Math.abs(b),w)}</div>`,
+// Выбор ответа: O=[[текст, пояснение]], r верный
+quiz=(k,O,r,mid='')=>`<div class="opt">${O.map((o,n)=>`<button data-a="c" data-k="${k}" data-v="${n}" aria-pressed="${Z[k]===n}">${o[0]}</button>`).join('')}</div>${Z[k]==null?'':mid}<p class="res" role="status">${Z[k]==null?'':(Z[k]==r?'<b>Верно.</b> ':'<b class="red">Нет.</b> ')+O[Z[k]][1]}</p>`,
+// Примеры с вводом: Q=[{q,a,y,n:{ответ:подсказка},d}]
+inp=(k,Q)=>{const c=A[k]||(A[k]={n:0,v:'',s:'',ok:0}),q=Q[c.n];return`<p>Пример ${c.n+1} из ${Q.length}. Можно нарисовать прямую на черновике.</p><div class="box"><div class="line">${q.q}</div><input id="an" data-k="${k}" inputmode="text" autocomplete="off" aria-label="Твой ответ" aria-describedby="rs" value="${c.v}"> <button data-a="chk" data-k="${k}">Проверить</button> <button data-a="sg" data-k="${k}" aria-label="Поменять знак ответа">±</button><p class="res" id="rs" role="status">${c.s}</p>${c.ok>c.n&&c.n<Q.length-1?`<button data-a="nx" data-k="${k}">Следующий пример</button>`:''}</div>`},
+did=(k,n)=>()=>((A[k]||{}).ok||0)>=n,
+own=(k,t)=>`<button data-a="s" data-k="${k}" data-v="1">${z(k)?'Скрыть':'Сравнить с моим ответом'}</button>${z(k)?`<div class="box new" style="text-align:left"><p style="margin:0">${t}</p></div>`:''}${Object.keys(bad).filter(x=>bad[x]).length?`<p style="margin-top:18px"><b>Где просили объяснить иначе:</b> ${Object.keys(bad).filter(x=>bad[x]).map(x=>`${+x+1}. ${S[x].t}`).join('; ')}. Покажи эти шаги маме или учителю. <button class="lnk" data-a="clr">Очистить</button></p>`:''}`,
+memo=L=>`<div class="box" style="text-align:left"><p style="margin:0"><b>Памятка</b><br>${L.map((x,n)=>`${n+1}. ${x}`).join('<br>')}</p></div>`;
+Z.T=-2;
+const EX={p:[
+{q:'−7 + 4',a:'-3',y:'Четыре шага вправо от −7, и мы на −3.',n:{'-11':'Ты сложил 7 и 4. Но плюс ведет вправо, ближе к нулю.','3':'До нуля семь шагов, а сделали четыре. Мы еще слева от нуля.','11':'Потерян минус у семерки. Встань на −7.'},d:'Встань на −7 и сделай 4 шага вправо.'},
+{q:'−3 + 8',a:'5',y:'Три шага до нуля, осталось 8 − 3 = 5.',n:{'-11':'Плюс ведет вправо, а ты ушел влево.','11':'Потерян минус у тройки. Встань на −3.','-5':'Восемь шагов вправо от −3 уводят за ноль, в тепло.'},d:'Сколько шагов от −3 до нуля? Сколько шагов останется из восьми?'},
+{q:'−2 − 6',a:'-8',y:'Мы были слева от нуля и ушли еще на 6 влево.',n:{'8':'Слева от нуля стоят числа с минусом.','4':'Это −2 + 6. А здесь минус: идем влево.','-4':'Ты вычел 2 из 6. Но оба раза идем влево, мороз растет.'},d:'Встань на −2 и сделай 6 шагов влево.'}]};
+const S=[
+{t:'Что значит минус перед числом',h:()=>{const T=z('T');return`<p>Представь термометр, который положили набок. Справа тепло, слева мороз, посередине ноль.</p><div class="box">${line(-8,8,T,1,0)}<div class="row"><button data-a="t" data-k="T" data-v="-1">Холоднее на 1</button><button data-a="t" data-k="T" data-v="1">Теплее на 1</button></div><p class="say" style="margin-bottom:0">${T<0?`<b>${m(T)}</b> это ${-T} ниже нуля. Минус говорит: число стоит слева от нуля.`:T==0?'<b>Ноль.</b> Он не отрицательный и не положительный.':`<b>${T}</b> это выше нуля. Плюс перед таким числом обычно не пишут.`}</p></div><p>Перейди через ноль и посмотри, что изменится.</p>`},ok:saw('T',1),need:'Дойди до тепла',e:'Дом с подвалом. Ноль это вход с улицы. 3 это третий этаж, а −3 это три этажа вниз, под землю.'},
+{t:'Что больше: −8 или −3?',h:()=>`<p>Сначала угадай, потом посмотрим на прямую.</p>${quiz('cmp',[['−8, ведь 8 больше 3','При −8 холоднее, чем при −3. <b>Чем правее число, тем оно больше.</b>'],['−3','От −8 до −3 идем вправо, в тепло. <b>Чем правее число, тем оно больше.</b>']],1,`<div class="box new">${line(-8,8,-8,1,5)}</div>`)}`,ok:()=>Z.cmp!=null,need:'Выбери ответ',e:'Долг 8 000 тенге хуже, чем долг 3 000 тенге. Поэтому −8 меньше, чем −3.'},
+{t:'Прибавить: идем вправо',h:()=>`<p>Считаем <b>−5 + 3</b>. Было −5 градусов, стало теплее на 3.</p>${walk('a',-8,8,-5,3,['Встали на первое число: −5. Теплее значит вправо.','Один шаг вправо: −4. Мороз стал слабее.','Два шага: −3.','<b>Три шага: −2.</b> Значит, −5 + 3 = −2.'],'Шаг вправо')}<p>До нуля мы не дошли, поэтому в ответе остался минус.</p>`,ok:saw('a',3),need:'Сделай три шага',e:'Ты должен другу 5 монет, это −5. Отдал 3. Сколько еще должен? Две. Значит, −2.'},
+{t:'Вычесть: идем влево',h:()=>`<p>Считаем <b>−2 − 4</b>. Было −2 градуса, стало холоднее на 4. Где окажемся?</p>${walk('b',-8,8,-2,-4,['Встали на −2. Холоднее значит влево.','Один шаг влево: −3.','Два шага: −4.','Три шага: −5.','<b>Четыре шага: −6.</b> Значит, −2 − 4 = −6.'],'Шаг влево')}<p>Мы были слева от нуля и ушли еще левее. Мороз стал сильнее.</p>`,ok:saw('b',4),need:'Сделай четыре шага',e:'Ты должен 2 монеты и занял еще 4. Теперь должен 6, это −6.'},
+{t:'Ловушка',h:()=>`<p>Ученик решил: <b>−5 + 2 = −7</b>. Он сложил 5 и 2 и поставил минус. Какой ответ верный?</p>${quiz('tr',[['−7, все правильно','Чтобы попасть в −7, надо идти влево. А тут плюс: идем вправо.'],['−3','Два шага вправо от −5, и мы на −3.'],['3','До нуля пять шагов, а сделали только два. Мы все еще слева.']],1,`<div class="box new">${line(-8,8,-5,2,2)}</div>`)}${Z.tr==1?'<p class="word"><b>Проверь себя.</b> Прибавили положительное число 2, значит, передвинулись вправо. Ответ должен быть больше −5. А −7 меньше, чем −5. Вот и ошибка.</p>':''}`,ok:()=>Z.tr==1,need:'Найди верный ответ',e:'Долг 5, отдал 2. Долг не может вырасти до 7. Он стал меньше: 3. Это −3.'},
+{t:'Если проходим через ноль',h:()=>{const k=z('o');return`<p>Считаем <b>−4 + 7</b>. Ходить по одному шагу долго. Разобьем путь на две части.</p><div class="box">${line(-8,8,-4,7,[0,4,4,7][k])}<p class="say">${['Стоим на −4. Всего надо пройти 7 шагов вправо.','<b>Часть 1.</b> От −4 до нуля ровно 4 шага.','<b>Сколько осталось?</b> Надо было 7, прошли 4. Осталось 7 − 4 = 3.','<b>Часть 2.</b> Еще 3 шага от нуля. Ответ 3.'][k]}</p>${go('o',3,'Дальше по шагам')}</div>${k==3?'<p class="word new"><b>Вот откуда вычитание.</b> Часть шагов уходит, чтобы дойти до нуля. Остаток показывает, как далеко мы ушли за ноль.</p>':''}`},ok:saw('o',3),need:'Пройди три шага',e:'Ты должен 4 монеты, а получил 7. Четыре сразу отдал, долга нет, это ноль. Остались 7 − 4 = 3 монеты.'},
+{t:'В другую сторону: 3 − 5',h:()=>`<p>Теперь тепло, 3 градуса. Стало холоднее на 5. Сколько шагов до нуля и сколько останется?</p>${quiz('w',[['2','До нуля 3 шага, и еще 2 влево. Слева от нуля пишем минус.'],['−2','Три шага до нуля, осталось 5 − 3 = 2. Идем влево, поэтому −2.'],['−8','От 3 на пять шагов влево до −8 не дойти. Сначала три шага уйдут до нуля.']],1,`<div class="box new">${line(-8,8,3,-5,5)}</div>`)}`,ok:()=>Z.w==1,need:'Выбери верный ответ',e:'У тебя 3 монеты, а покупка стоит 5. Отдал все три и еще 2 остался должен. Это −2.'},
+{t:'Теперь сам',h:()=>inp('p',EX.p),ok:did('p',3),need:'Реши три примера',e:'Встань на первое число. Плюс: вправо, минус: влево. Посмотри, хватает ли шагов дойти до нуля.'},
+{t:'Объясни своими словами',h:()=>`<p>Расскажи вслух, как будто объясняешь другу: <b>почему −5 + 2 это −3, а не −7?</b></p>${own('own','Было 5 градусов мороза, потеплело на 2. Мороз стал слабее: осталось 3 градуса. На прямой это два шага вправо от −5, до −3.')}${memo(['Встань на первое число.','Второе число без минуса? Прибавляем: вправо. Вычитаем: влево.','Проходишь через ноль? Отними шаги до нуля. Остаток покажет, как далеко ты ушел за ноль.','Слева от нуля минус, справа плюс.'])}<p>Следующий урок: зачем нужны скобки и откуда берется «минус на минус».</p>`}
+];
+const nb=h=>h.replace(/>[^<]+/g,x=>x.replace(/ ([+−=]) (?=[\d(−])/g,'\u00a0$1\u00a0'));
+const draw=t=>{const s=S[i],ok=!s.ok||s.ok();M.innerHTML=`<div class="bar" role="img" aria-label="Шаг ${i+1} из ${S.length}">${S.map((x,k)=>`<i class="${k<=i?'d':''}"></i>`).join('')}</div><h1 tabindex="-1">${s.t}</h1>${nb(s.h())}<div class="nav">${i?'<button data-a="back">Назад</button>':''}${i<S.length-1?`<button class="go" data-a="next" ${ok?'':'disabled'}>${ok?'Дальше':s.need}</button>`:'<button class="go" data-a="again">Пройти заново</button>'}</div>${s.e?`<button class="lnk" data-a="bad" aria-expanded="${!!hp}">${hp?'Скрыть':'Я не понял, объясни иначе'}</button>`:''}${!ok&&i<S.length-1?'<button class="lnk" data-a="skip" style="margin-left:18px">Пропустить шаг</button>':''}${hp?`<div class="word new" role="status">${s.e}</div>`:''}`;if(t){scrollTo(0,0);M.querySelector('h1').focus({preventScroll:true})}};
+const norm=v=>v.replace(/[–—−]/g,'-').replace(/\s/g,'').replace(/^\+/,'');
+const check=k=>{const c=A[k],q=EX[k][c.n],v=norm(document.getElementById('an').value);c.v=m(v).replace(/["<>&]/g,'');if(!/^-?\d+$/.test(v)){c.s='<span class="red">Напиши число, например −2.</span>';return}
+if(v==q.a){c.ok=Math.max(c.ok,c.n+1);c.s='<b>Верно!</b> '+q.y}else c.s=q.n[v]?'<b class="red">Нет.</b> '+q.n[v]:'<b class="red">Пока нет.</b> '+q.d};
+M.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,k}=b.dataset,v=+b.dataset.v;let t=0;
+if(a=='s'){Z[k]=z(k)>=v?0:z(k)+1;X[k]=Math.max(X[k]||0,Z[k])}
+if(a=='c'){Z[k]=v;X[k]=(X[k]||0)|1<<v}
+if(a=='t'){Z[k]=Math.max(-8,Math.min(8,z(k)+v));if(Z[k]>0)X[k]=1}
+if(a=='chk')check(k);if(a=='sg'){const x=norm(document.getElementById('an').value);A[k].v=m(x[0]=='-'?x.slice(1):'-'+x);A[k].s=''}if(a=='nx'){A[k].n++;A[k].v=A[k].s=''}
+if(a=='bad'){hp=1-hp;if(hp)bad[i]=true;try{localStorage[KEY]=JSON.stringify(bad)}catch(e){}}
+if(a=='clr'){bad={};try{localStorage[KEY]='{}'}catch(e){}}
+if(/^(next|skip|back|again)$/.test(a)){i=a=='again'?0:a=='back'?i-1:i+1;t=1;hp=0}
+draw(t);if(!t){const f=[...M.querySelectorAll(`[data-a="${a}"]`)].find(x=>x.dataset.k==k&&(a!='c'&&a!='t'||x.dataset.v==b.dataset.v));f&&f.focus({preventScroll:true})}});
+M.addEventListener('input',e=>{if(e.target.id=='an')A[e.target.dataset.k].v=e.target.value.replace(/["<>&]/g,'')});
+M.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='an'){check(e.target.dataset.k);draw()}});
+if(parent!==window){try{const t=parent.document.documentElement.dataset.theme;if(t)document.documentElement.dataset.theme=t}catch(x){}
+const P=o=>parent.postMessage(o,location.origin);new ResizeObserver(()=>P({h:Math.ceil(M.getBoundingClientRect().height)+4})).observe(M);let li=0;new MutationObserver(()=>{if(i!=li){li=i;P({top:1})}if(i==S.length-1)P({done:1})}).observe(M,{childList:true})}
+draw();
+}</script></body></html>
